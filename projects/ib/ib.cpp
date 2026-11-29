@@ -244,7 +244,9 @@ void init_simulation(int narg,char **arg)
       
       if(ins==PROP or
 	 ins==DIROP or
-	 ins==LEP_LOOP)
+	 ins==LEP_LOOP or
+	 ins==NET or
+	 ins==NPP)
 	{
 	  decripted=true;
 	  
