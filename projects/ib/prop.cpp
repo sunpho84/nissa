@@ -626,7 +626,7 @@ namespace nissa
 	{
 	  double arg=0;
 	  for(int mu=0;mu<NDIM;mu++)
-	    arg=glbCoordOfLoclx[imom][mu]*oriCoords[mu]/glbSize[mu];
+	    arg+=glbCoordOfLoclx[imom][mu]*oriCoords[mu]/glbSize[mu];
 	  arg*=-2.0*M_PI;
 	  
 	  const complex ph={cos(arg),sin(arg)};
