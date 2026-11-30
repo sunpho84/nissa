@@ -566,7 +566,7 @@ namespace nissa
 	      spinspin prop;
 	      
 	      /// Part of the propagator proportional to identity
-	      const Compl c0=1.0/den;
+	      const Compl c0=bareMass/den;
 	      spinspin_put_to_diag_complex(prop,*(complex*)&c0);
 	      
 	      for(int mu=0;mu<NDIM;mu++)
