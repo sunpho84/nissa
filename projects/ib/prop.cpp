@@ -420,10 +420,11 @@ namespace nissa
   }
   
   
-  /// Insert the lepton loop
+  /// Insert the neutrino projected propagator
   LxField<complex> getNPP(const double& _i)
   {
     TmQuarkInfo lep(kappa_of_m0(0),0.0,0,{});
+    lep.bc[0]=0.0;
     
     /// Stored origin of the cached NPhoton
     static Coords cachedOriCoords;
@@ -495,7 +496,7 @@ namespace nissa
     l.reset();
     
     /// Kinematic invariants
-    const double poleMass=2*asinh(bareMass/2);/// <- shouldn't we use the tm_quark_energy to keep into account antiperiodic condition in time?
+    const double poleMass=2*asinh(bareMass/2);
     const double M=sinh(poleMass);
     
     /// Build bareMass+gamma_0*M
@@ -534,9 +535,9 @@ namespace nissa
 	    ;
 	  
 	  /// Photon momentum k is indexed by imom
-	  /// External lepton has imaginary momentum l=({pi/T,I*MPole},0,0,0)
+	  /// External lepton has imaginary momentum l=({0.0,I*MPole},0,0,0)
 	  /// Momentum entering the propagtor: p=l-k
-	  const Compl l0{M_PI/glbSize[0],poleMass};
+	  const Compl l0{0.0,poleMass};
 	  MyArray<Compl,NDIRAC> p;
 	  for(int mu=0;mu<NDIM;mu++)
 	    p[mu]=Compl{-2.0*glbCoordOfLoclx[imom][mu]*M_PI/glbSize[mu],0.0};
