@@ -1,0 +1,70 @@
+Tag = "test"
+
+Geometry
+ L = 4 /* or 16^3x32, or even 16^4 */
+ T = 8
+
+Theory
+ GaugeAction        =         Wilson 
+ Beta          =         3.85
+TopoPotential   =       None
+Quark = "Up"
+ Degeneracy =            1
+ Mass        =           00.001400 /* at physical point ms/ml=~28.15 according to crucs */
+ ElecCharge     =        2
+Quark = "Down"
+ Degeneracy =            1
+ Mass        =           00.001400
+ ElecCharge   =          -1
+Quark = "Strange"
+ Degeneracy      =       1
+ Mass              =     00.0394
+ ElecCharge      =       -1
+Stout
+ NLevels  =       2               /* number of stouting level*/
+ Rho       =        0.15            /* strength of the stouting */
+
+/* ////// Gauge and Topo Measures //////// */
+
+Evolution
+ NTrajTot     =          800              /* number of traj per run */
+ SkipMetro    =     30              /* skip the Metropolis test for the first trajectory */
+ TrajLength      =    0               /* traj length in unit of MD time */
+ NSteps          =     1              /* number of steps */
+ NSubSteps     =    1               /* multiStep not yet implemented, so keep 1 */
+ MdResidue           =   1.e-6           /* residue (squared) for MD inversions */
+ ActResidue      =  1.e-16          /* residues for the fixed point evaluation */
+ NPseudoFerms      =  {2,1,1}
+
+/*
+MeasQedCorrs
+ Residue = 1e-24
+
+MeasSpinPol
+ Operators = {(3,0)}
+ Residue = 1e-24
+
+MeasMinMaxEigenval
+*/
+
+/*
+MeasTop
+MeasCorr = 1
+SmoothMethod = Cooling
+NSteps = 2 */
+
+GaugeConf
+ Path          =     "conf"            /* file where to store running conf */
+ StorePath        =  "stored_conf.%08d"     /* a 5 digit number id will be appended to this string */
+ StoreEach      =    1              /* also 0 should work to avoid storing */
+ StoreRunning =   1               /* if you put 1, it will store conf at each traj */
+ StartCond        =  HOT            /* HOT or COLD (used only if no conf present at ConfPath) */
+
+Run
+ Walltime = 0
+ Seed = #Now
+
+#PrintFullInput("/tmp/template")
+#PrintScannedInput("/tmp/template_reduced")
+#End
+

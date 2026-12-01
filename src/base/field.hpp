@@ -1669,6 +1669,7 @@ namespace nissa
     
     /////////////////////////////////////////////////////////////////
     
+    /// Register both parity fields for restoration after kernel tuning
     constexpr INLINE_FUNCTION
     EoField<T,STL,MS,
 	    FieldRef<Field<T,EVEN_SITES,STL,MS>>,
@@ -1676,7 +1677,7 @@ namespace nissa
 	    FieldRef<Field<T,EVEN_OR_ODD_SITES,STL,MS>>>
     getWritable()
     {
-      return {evenPart,oddPart};
+      return {evenPart.getWritable(),oddPart.getWritable()};
     }
     
     constexpr INLINE_FUNCTION
