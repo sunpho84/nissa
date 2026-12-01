@@ -79,11 +79,11 @@ namespace nissa
   }
   
   /// Hex smear the conf
-  void hex_smear_conf(LxField<quad_su3>& sm_conf,
-		      const LxField<quad_su3>& conf,
-		      const double& alpha1,
-		      const double& alpha2,
-		      const double& alpha3)
+  void hex_smear_conf_single_level(LxField<quad_su3>& sm_conf,
+				   const LxField<quad_su3>& conf,
+				   const double& alpha1,
+				   const double& alpha2,
+				   const double& alpha3)
   {
     const int nDecLevels=4;
     const int nDecsPerLevel[]=
