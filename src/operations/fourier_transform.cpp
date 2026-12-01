@@ -228,7 +228,6 @@ namespace nissa
 					   const int& source_or_sink,
 					   const bool& include_phases)
   {
-    
     //+1 if sink, -1 if source
     constexpr std::array<int,2> sign={-1,+1};
     const int s=sign[source_or_sink]*include_phases;

@@ -29,29 +29,15 @@ Stout
 Evolution
  NTrajTot     =          800              /* number of traj per run */
  SkipMetro    =     30              /* skip the Metropolis test for the first trajectory */
- TrajLength      =    0               /* traj length in unit of MD time */
- NSteps          =     1              /* number of steps */
- NSubSteps     =    1               /* multiStep not yet implemented, so keep 1 */
+ TrajLength      =    1               /* traj length in unit of MD time */
+ NSteps          =     40              /* number of steps */
+ NSubSteps     =    3               /* multiStep not yet implemented, so keep 1 */
  MdResidue           =   1.e-6           /* residue (squared) for MD inversions */
  ActResidue      =  1.e-16          /* residues for the fixed point evaluation */
  NPseudoFerms      =  {2,1,1}
 
-/*
-MeasQedCorrs
- Residue = 1e-24
-
-MeasSpinPol
- Operators = {(3,0)}
- Residue = 1e-24
-
-MeasMinMaxEigenval
-*/
-
-/*
-MeasTop
-MeasCorr = 1
-SmoothMethod = Cooling
-NSteps = 2 */
+MeasPlaqPol
+ MeasPoly = 0
 
 GaugeConf
  Path          =     "conf"            /* file where to store running conf */
