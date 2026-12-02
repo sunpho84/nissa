@@ -17,10 +17,47 @@
 //normalization taken from 1011.2711
 namespace nissa
 {
-  template <typename...Tail>
+  /// Access HEX links using the decoration level's indexing
+  template <int level>
+  struct HexLinks
+  {
+    static_assert(level>=0 and level<=3);
+    
+    /// View on link fields for this level
+    LxField<su3>* links;
+    
+    /// Select a link using the exclusion labels required by this level
+    LxField<su3>& operator()(const int mu,
+			     const int nu=0,
+			     const int rho=0,
+			     const int =0) const
+    {
+      int index;
+      
+      if constexpr(level==0 or level==3)
+        index=mu;
+      else if constexpr(level==1)
+        {
+          const int e=15^((1<<mu)+(1<<nu)+(1<<rho));
+          const int sigma=(e==2)+2*(e==4)+3*(e==8);
+          const int iSigma=sigma-(sigma>mu);
+          index=iSigma+(NDIM-1)*mu;
+        }
+      else
+        {
+          const int iNu=nu-(nu>mu);
+          index=iNu+(NDIM-1)*mu;
+        }
+      
+      return links[index];
+    }
+  };
+  
+  template <typename F,
+	    typename...Tail>
   void sme(LxField<su3>& lOut,
 	   const double& alpha,
-	   const std::function<LxField<su3>&(int,int,int,int)>& V, // needs to pass through std::function or nvcc complains badly
+	   const F& V,
 	   const LxField<su3>& U,
 	   const int& mu,
 	   const Tail&...a)
@@ -117,15 +154,7 @@ namespace nissa
     
     /// Level0
     
-    const auto links0=
-      [links0List=linksDecsPerLev[0]](const int& mu,
-				      const int& =0,
-				      const int& =0,
-				      const int& =0) -> LxField<su3>& //swallow all other dirs
-      {
-	return
-	  *links0List[mu];
-      };
+    const HexLinks<0> links0{linksDecsPerLev[0]};
     
     for(int mu=0;mu<NDIM;mu++)
       PAR(0,
@@ -144,19 +173,7 @@ namespace nissa
     
     /// Level1
     
-    const auto links1=
-      [links1List=linksDecsPerLev[1]](const int& mu,
-				      const int& nu,
-				      const int& rho,
-				      const int& =0) -> LxField<su3>&
-      {
-	const int e=15^((1<<mu)+(1<<nu)+(1<<rho));
-	const int sigma=(e==2)+2*(e==4)+3*(e==8);
-	const int iSigma=sigma-(sigma>mu); /// Subtract 1 if sigma>mu since we don't store mu==sigma
-	
-	return
-	  *links1List[iSigma+(NDIM-1)*mu];
-      };
+    const HexLinks<1> links1{linksDecsPerLev[1]};
     
     for(int mu=0;mu<NDIM;mu++)
       for(int iNu=0;iNu<NDIM-1;iNu++)
@@ -178,24 +195,13 @@ namespace nissa
     
     //Level2
     
-    const auto links2=
-      [links2List=linksDecsPerLev[2]](const int& mu,
-				      const int& nu,
-				      const int& =0,
-				      const int& =0) -> LxField<su3>&
-      {
-	const int iNu=
-	  nu-(nu>mu); /// Subtract 1 if sigma>mu since we don't store mu==sigma
-	
-	return
-	  *links2List[iNu+(NDIM-1)*mu];
-      };
+    const HexLinks<2> links2{linksDecsPerLev[2]};
     
     for(int mu=0;mu<NDIM;mu++)
       for(int iNu=0;iNu<NDIM-1;iNu++)
 	{
 	  const int nu=perpDirs[mu][iNu];
-	  sme(links2(mu,nu),alpha2/4,links1,links0(mu),mu,nu,0);
+	  sme(links2(mu,nu),alpha2/4,links1,links0(mu),mu,nu);
 	}
     
     communicateDecsForLev(2);
@@ -204,18 +210,10 @@ namespace nissa
     
     /// Level3
     
-    const auto links3=
-      [links3List=linksDecsPerLev[3]](const int& mu,
-				      const int& =0,
-				      const int& =0,
-				      const int& =0) -> LxField<su3>&
-      {
-	return
-	  *links3List[mu];
-      };
+    const HexLinks<3> links3{linksDecsPerLev[3]};
     
     for(int mu=0;mu<NDIM;mu++)
-      sme(links3(mu),alpha1/6,links2,links0(mu),mu,0,0);
+      sme(links3(mu),alpha1/6,links2,links0(mu),mu);
     
     /////////////////////////////////////////////////////////////////
     
