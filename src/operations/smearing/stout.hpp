@@ -169,7 +169,7 @@ namespace nissa
 			       const WhichDirs& dirs=allDirs);
   
   void stout_smear(LxField<quad_su3>& out,
-		   const LxField<quad_su3> in,
+		   const LxField<quad_su3>& in,
 		   const stout_pars_t& stout_pars,
 		   const WhichDirs& dirs=allDirs);
   
