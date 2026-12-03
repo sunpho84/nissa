@@ -3,6 +3,7 @@
 
 #include "APE.hpp"
 #include "cooling.hpp"
+#include "hex.hpp"
 #include "HYP.hpp"
 #include "stout.hpp"
 #include "Wflow.hpp"
@@ -12,7 +13,7 @@ namespace nissa
   //parameters to smooth a configuration
   struct smooth_pars_t
   {
-    enum method_t{COOLING,STOUT,WFLOW,APE,HYP};
+    enum method_t{COOLING,STOUT,WFLOW,APE,HYP,HEX};
     
     //basic
     method_t method;
@@ -121,6 +122,8 @@ namespace nissa
     
     hyp_pars_t hyp;
     
+    hex_pars_t hex;
+    
     std::string get_method_name() const
     {
       std::string res;
@@ -141,6 +144,9 @@ namespace nissa
 	  break;
 	case HYP:
 	  res="Hyp";
+	  break;
+	case HEX:
+	  res="Hex";
 	  break;
 	default:
 	  CRASH("not meant to be reached");
@@ -178,6 +184,9 @@ namespace nissa
 	case HYP:
 	  res=hyp.nlevels;
 	  break;
+	case HEX:
+	  res=hex.nlevels;
+	  break;
 	default:
 	  CRASH("not meant to be reached");
 	  res=0;
@@ -209,7 +218,8 @@ namespace nissa
 	     (method==STOUT and stout.is_nonstandard()) or
 	     (method==WFLOW and Wflow.is_nonstandard()) or
 	     (method==APE and ape.is_nonstandard()) or
-	     (method==HYP and hyp.is_nonstandard()))
+	     (method==HYP and hyp.is_nonstandard()) or
+	     (method==HEX and hex.is_nonstandard()))
 	    {
 	      os<<" SmoothMethod\t=\t";
 	      switch(method)
@@ -219,6 +229,7 @@ namespace nissa
 		case WFLOW: os<<Wflow.get_str(full);break;
 		case APE: os<<ape.get_str(full);break;
 		case HYP: os<<hyp.get_str(full);break;
+		case HEX: os<<hex.get_str(full);break;
 		}
 	      //os<<" /* alternatives: Cooling, Stout, WFlow, Ape, Hyp */\n";
 	    }
