@@ -107,23 +107,7 @@ namespace nissa
 		   const stout_pars_t& stout_pars,
 		   const WhichDirs& dirs)
   {
-    const int niter=stout_pars.nlevels;
-    
-    if(niter<1)
-      {
-	VERBOSITY_LV2_MASTER_PRINTF("Skipping smearing (0 iter required)\n");
-	out=in;
-      }
-    else
-      {
-	LxField<quad_su3> temp("temp", WITH_HALO_EDGES);
-	for(int iter=0;iter<niter;iter++)
-	  {
-	    temp=(iter==0)?in:out;
-	    stout_smear_single_level(out,temp,stout_pars.rho,dirs);
-	    VERBOSITY_LV2_MASTER_PRINTF("sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette_lx_conf(out));
-	  }
-      }
+    return stout_pars.smear(out,in,dirs);
   }
   
   //allocate all the stack for smearing

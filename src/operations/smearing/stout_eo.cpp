@@ -152,30 +152,7 @@ namespace nissa
 		   const stout_pars_t& stout_pars,
 		   const WhichDirs& dirs)
   {
-    const int nlevels=stout_pars.nlevels;
-    
-    VERBOSITY_LV1_MASTER_PRINTF("sme_step 0/%d, plaquette: %16.16lg\n",nlevels,global_plaquette_eo_conf(in));
-    
-    if(nlevels==0)
-      out=in;
-    else
-      {
-	stout_smear_single_level(out,in,stout_pars.rho,dirs);
-	VERBOSITY_LV1_MASTER_PRINTF("sme_step 1/%d, plaquette: %16.16lg\n",nlevels,global_plaquette_eo_conf(out));
-	
-	if(stout_pars.nlevels>1)
-	  {
-	    //allocate temp
-	    EoField<quad_su3> tmp("tmp",WITH_HALO_EDGES);
-	    
-	    for(int i=1;i<nlevels;i++)
-	      {
-		tmp=out;
-		stout_smear_single_level(out,tmp,stout_pars.rho,dirs);
-		VERBOSITY_LV1_MASTER_PRINTF("sme_step %d/%d, plaquette: %16.16lg\n",i+1,nlevels,global_plaquette_eo_conf(out));
-	      }
-	  }
-      }
+    return stout_pars.smear(out,in,dirs);
   }
   
   //allocate all the stack for smearing
@@ -195,20 +172,6 @@ namespace nissa
   {
     for(int i=1;i<=nlev;i++)
       delete out[i];
-  }
-  
-  //smear iteratively retainig all the stack
-  void stout_smear_whole_stack(std::vector<EoField<quad_su3>*>& out,
-			       const EoField<quad_su3>& in,
-			       const stout_pars_t& stout_pars,
-			       const WhichDirs& dirs)
-  {
-    VERBOSITY_LV2_MASTER_PRINTF("sme_step 0, plaquette: %16.16lg\n",global_plaquette_eo_conf(*(out[0])));
-    for(int i=1;i<=stout_pars.nlevels;i++)
-      {
-	stout_smear_single_level(*(out[i]),*(out[i-1]),stout_pars.rho,dirs);
-	VERBOSITY_LV2_MASTER_PRINTF("sme_step %d, plaquette: %16.16lg\n",i,global_plaquette_eo_conf(*(out[i])));
-      }
   }
   
   //remap the force to one smearing level less

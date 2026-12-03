@@ -66,9 +66,43 @@ namespace nissa
 	rho!=def_rho();
     }
     
+    template <typename T>
+    void smear_single_level(T& out,
+			    const T& in,
+			    const WhichDirs& dirs=allDirs) const
+    {
+      stout_smear_single_level(out,in,rho,dirs);
+    }
+    
+    template <typename T>
+    void smear(T& out,
+	       const T& in,
+	       const WhichDirs& dirs=allDirs) const
+    {
+      const int niter=nlevels;
+      
+      if(niter<1)
+	{
+	  VERBOSITY_LV2_MASTER_PRINTF("Skipping stout smearing (0 iter required)\n");
+	  out=in;
+	}
+      else
+	{
+	  T temp("temp", WITH_HALO_EDGES);
+	  for(int iter=0;iter<niter;iter++)
+	    {
+	      temp=(iter==0)?in:out;
+	      smear_single_level(out,in,dirs);
+	      VERBOSITY_LV2_MASTER_PRINTF("stout_sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette(out));
+	    }
+	}
+    }
+    
     stout_pars_t() :
       nlevels(def_nlevels()),
-      rho(def_rho()) {}
+      rho(def_rho())
+    {
+    }
   };
   
   //eo
