@@ -51,6 +51,7 @@
     nissa::cool_pars_t *cool_pars;
     nissa::ape_pars_t *ape_pars;
     nissa::hyp_pars_t *hyp_pars;
+    nissa::hex_pars_t *hex_pars;
     nissa::Wflow_pars_t *Wflow_pars;
     
     nissa::meson_corr_meas_pars_t *meson_corr_meas;
@@ -203,6 +204,9 @@
 %type <hyp_pars> hyp_pars
 %token TK_ALPHAS
 %type <double_list> alphas
+//hex pars
+%token TK_HEX
+%type <hex_pars> hex_pars
 //Wflow pars
 %token TK_WFLOW
 %type <Wflow_pars> Wflow_pars
@@ -509,6 +513,7 @@ smooth_pars: TK_SMOOTH_METHOD '=' stout_pars {$$=new smooth_pars_t;$$->method=sm
            | TK_SMOOTH_METHOD '=' Wflow_pars {$$=new smooth_pars_t;$$->method=smooth_pars_t::WFLOW;$$->Wflow=(*$3);delete $3;}
            | TK_SMOOTH_METHOD '=' ape_pars {$$=new smooth_pars_t;$$->method=smooth_pars_t::APE;$$->ape=(*$3);delete $3;}
            | TK_SMOOTH_METHOD '=' hyp_pars {$$=new smooth_pars_t;$$->method=smooth_pars_t::HYP;$$->hyp=(*$3);delete $3;}
+           | TK_SMOOTH_METHOD '=' hex_pars {$$=new smooth_pars_t;$$->method=smooth_pars_t::HEX;$$->hex=(*$3);delete $3;}
            | smooth_pars meas_each_nsmooth {$1->meas_each_nsmooth=$2;}
            | smooth_pars TK_SPACE_OR_TIME '=' TK_SPACE {$$->space_or_time=smooth_pars_t::SPACE;}
            | smooth_pars TK_SPACE_OR_TIME '=' TK_TIME {$$->space_or_time=smooth_pars_t::TIME;}
@@ -558,6 +563,20 @@ hyp_pars: TK_HYP {$$=new hyp_pars_t;}
 ;
 
 alphas: TK_ALPHAS '=' double_list {$$=$3;};
+
+////////////////////////////////////////////////// HYP PARS //////////////////////////////////////////////////
+
+hex_pars: TK_HEX {$$=new hex_pars_t;}
+        | hex_pars nlevels {$$=$1;$$->nlevels=$2;}
+        | hex_pars alphas {
+	    $$=$1;
+	    if($2->size()!=3) CRASH("hex alpha needs an exactly 3 long list of int");
+	    $$->alpha1=(*$2)[0];
+	    $$->alpha2=(*$2)[1];
+	    $$->alpha3=(*$2)[2];
+	    delete $2;
+	    }
+;
 
 ////////////////////////////////////////////////// WFLOW PARS //////////////////////////////////////////////////
 

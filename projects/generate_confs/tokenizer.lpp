@@ -237,6 +237,9 @@ Cooling DEBUG_PRINTF("Found Cooling\n");return TK_COOLING;
 Hyp DEBUG_PRINTF("Found Hyp\n");return TK_HYP;
 Alphas DEBUG_PRINTF("Found Alphas\n");return TK_ALPHAS;
 
+ /* hex parameters */
+Hex DEBUG_PRINTF("Found Hex\n");return TK_HEX;
+
  /* ape parameters */
 Ape DEBUG_PRINTF("Found Ape\n");return TK_APE;
 Alpha DEBUG_PRINTF("Found Alpha\n");return TK_ALPHA;
