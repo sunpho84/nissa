@@ -120,9 +120,11 @@ namespace nissa
 				   const LxField<quad_su3>& conf,
 				   const double& alpha1,
 				   const double& alpha2,
-				   const double& alpha3)
+				   const double& alpha3,
+				   const WhichDirs& dirs)
   {
     const int nDecLevels=4;
+    
     const int nDecsPerLevel[]=
       {NDIM,
        NDIM*(NDIM-1),
@@ -183,10 +185,13 @@ namespace nissa
 	    const int rho=perp2Dirs[mu][iNu][iRho];
 	    
 	    if(rho>nu)
-	      sme(links1(mu,nu,rho),alpha3/2,
+	      sme(links1(mu,nu,rho),
+		  dirs[mu]?(alpha3/2):0.0,
 		  links0,
 		  links0(mu),
-		  mu,nu,rho);
+		  mu,
+		  nu,
+		  rho);
 	  }
     
     communicateDecsForLev(1);
@@ -201,7 +206,12 @@ namespace nissa
       for(int iNu=0;iNu<NDIM-1;iNu++)
 	{
 	  const int nu=perpDirs[mu][iNu];
-	  sme(links2(mu,nu),alpha2/4,links1,links0(mu),mu,nu);
+	  sme(links2(mu,nu),
+	      dirs[mu]?(alpha2/4):0.0,
+	      links1,
+	      links0(mu),
+	      mu,
+	      nu);
 	}
     
     communicateDecsForLev(2);
@@ -213,7 +223,11 @@ namespace nissa
     const HexLinks<3> links3{linksDecsPerLev[3]};
     
     for(int mu=0;mu<NDIM;mu++)
-      sme(links3(mu),alpha1/6,links2,links0(mu),mu);
+      sme(links3(mu),
+	  dirs[mu]?(alpha1/6):0.0,
+	  links2,
+	  links0(mu),
+	  mu);
     
     /////////////////////////////////////////////////////////////////
     
