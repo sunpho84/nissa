@@ -468,7 +468,7 @@ taste_channel: TK_TASTE_CHANNEL '=' gamma {$$ = $3;}
 ///////////////////////////////////////////////// THEORY ///////////////////////////////////////////////////////
 
 theory: TK_THEORY {$$=new theory_pars_t;}
-      | theory stout_pars {$$->stout_pars=(*$2);delete $2;};
+      | theory smooth_pars {$$->smooth_pars=(*$2);delete $2;};
       | theory topo_potential_pars {$2->init();$$->topotential_pars=(*$2);delete $2;}
       | theory quark {$$->quarks.push_back(*$2);delete $2;}
       | theory em_field_pars {$$->em_field_pars=(*$2);delete $2;}

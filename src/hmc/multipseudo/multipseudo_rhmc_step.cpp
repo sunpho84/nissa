@@ -73,7 +73,7 @@ namespace nissa
       }
     
     const int nLevels=
-      theory_pars.stout_pars.nlevels;
+      theory_pars.fsmear_pars.nlevels();
     
     //if needed smear the configuration for pseudo-fermions, approx generation and action computation
     //otherwise bind out_conf to sme_conf
@@ -83,11 +83,11 @@ namespace nissa
     
     if(nLevels!=0)
       {
-	VERBOSITY_LV2_MASTER_PRINTF("Stouting the links for pseudo-fermions generation and initial action computation\n");
-	stout_smear(sme_conf,out_conf,theory_pars.stout_pars);
+	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for pseudo-fermions generation and initial action computation\n");
+	theory_pars.fsmear_pars.smear(sme_conf,out_conf);
 	
-	VERBOSITY_LV2_MASTER_PRINTF("Original plaquette: %16.16lg\n",global_plaquette_eo_conf(out_conf));
-	VERBOSITY_LV2_MASTER_PRINTF("Stouted plaquette: %16.16lg\n",global_plaquette_eo_conf(sme_conf));
+	VERBOSITY_LV2_MASTER_PRINTF("Original plaquette: %16.16lg\n",global_plaquette(out_conf));
+	VERBOSITY_LV2_MASTER_PRINTF("Smeared plaquette: %16.16lg\n",global_plaquette(sme_conf));
       }
     
     //generate the appropriate expansion of rational approximations
@@ -109,10 +109,10 @@ namespace nissa
     Omelyan_integrator(H,out_conf,pf,theory_pars,simul_pars,rat_appr);
     
     //if needed, resmear the conf
-    if(theory_pars.stout_pars.nlevels!=0)
+    if(const fsmear_pars_t& fs=theory_pars.fsmear_pars;fs.nlevels()!=0)
       {
-	VERBOSITY_LV2_MASTER_PRINTF("Stouting the links for final action computation\n");
-	stout_smear(sme_conf,out_conf,theory_pars.stout_pars);
+	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for final action computation\n");
+	fs.smear(sme_conf,out_conf);
       }
     
     //compute final action
