@@ -92,7 +92,7 @@ namespace nissa
 	  for(int iter=0;iter<niter;iter++)
 	    {
 	      temp=(iter==0)?in:out;
-	      smear_single_level(out,in,dirs);
+	      smear_single_level(out,temp,dirs);
 	      VERBOSITY_LV2_MASTER_PRINTF("stout_sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette(out));
 	    }
 	}

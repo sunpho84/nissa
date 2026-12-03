@@ -48,11 +48,14 @@ namespace nissa
 	       const WhichDirs& dirs=allDirs) const
     {
       if(pars)
-	std::visit([&](const auto& pars)
+	std::visit([&out,
+		    &dirs,
+		    &in](const auto& pars)
 	{
-	  pars.smear(out,in,dirs);},*pars);
+	  pars.smear(out,in,dirs);
+	},*pars);
       else
-	CRASH("no parameter to determine how to smear");
+	out=in;
     }
     
     /// Smear iteratively retainig all the stack

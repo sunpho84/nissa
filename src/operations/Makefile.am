@@ -36,6 +36,7 @@ include_HEADERS+= \
 	%D%/smearing/cooling.hpp \
 	%D%/smearing/gaussian.hpp \
 	%D%/smearing/hex.hpp \
+	%D%/smearing/fsmear.hpp \
 	%D%/smearing/HYP.hpp \
 	%D%/smearing/recursive_Wflower.hpp \
 	%D%/smearing/smooth.hpp \
