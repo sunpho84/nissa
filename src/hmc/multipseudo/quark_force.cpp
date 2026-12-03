@@ -8,7 +8,7 @@
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "hmc/theory_pars.hpp"
 #include "new_types/su3.hpp"
-#include "operations/smearing/stout.hpp"
+#include "operations/smearing/fsmear.hpp"
 #include "operations/su3_paths/clover_term.hpp"
 #include "routines/ios.hpp"
 #include "threads/threads.hpp"
@@ -118,7 +118,7 @@ namespace nissa
 			   const std::vector<rat_approx_t>& appr,
 			   const double& residue)
   {
-    int nlevls=physics.stout_pars.nlevels;
+    const int nlevls=physics.fsmear_pars.nlevels();
     
     //first of all we take care of the trivial case
     if(nlevls==0)
@@ -130,7 +130,7 @@ namespace nissa
 	stout_smear_conf_stack_allocate(sme_conf,conf,nlevls);
 	
 	//smear iteratively retaining all the stack
-	stout_smear_whole_stack(sme_conf,conf,physics.stout_pars);
+	physics.fsmear_pars.smear_whole_stack(sme_conf,conf);
 	
 	//compute the force in terms of the most smeared conf
 	compute_quark_force_no_stout_remapping(F,*(sme_conf[nlevls]),pf,physics,appr,residue);
