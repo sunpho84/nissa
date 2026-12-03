@@ -515,7 +515,7 @@ void measurements(EoField<quad_su3>& temp,
     if(drv->any_fermionic_measure_is_due(itheory,iconf))
       {
 	//smear
-	stout_smear(temp,conf,drv->theories[itheory].stout_pars);
+	drv->theories[itheory].fsmear_pars.smear(temp,conf);
 	
 	RANGE_FERMIONIC_MEAS_DEAD(drv,fermionic_putpourri);
 	RANGE_FERMIONIC_MEAS_DEAD(drv,quark_rendens);

@@ -2,7 +2,7 @@ if USE_PARSE_PACT
 bin_PROGRAMS+= \
 	$(top_builddir)/bin/NICE
 
-check_PROGRAMS= \
+check_PROGRAMS+= \
 	$(top_builddir)/bin/nice_validate
 
 TESTS=$(check_PROGRAMS)
