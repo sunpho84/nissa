@@ -20,7 +20,7 @@ nice_common_sources= \
 	%D%/gaugeRecipes.hpp \
 	%D%/tensorComps.hpp \
 	%D%/tensorValues.hpp \
-	%D%/sField.hpp \
+	%D%/tField.hpp \
 	%D%/lineValue.hpp \
 	%D%/taskExecution.hpp \
 	%D%/taskExecution.cpp \
