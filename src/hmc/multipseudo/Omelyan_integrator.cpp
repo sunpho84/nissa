@@ -162,7 +162,7 @@ namespace nissa
     EoField<quad_su3> sme_conf("sme_conf",WITH_HALO_EDGES);
     
     //compute action before
-    stout_smear(sme_conf,conf,(theory_pars.stout_pars));
+    theory_pars.fsmear_pars.smear(sme_conf,conf);
     const double act_ori=
       compute_quark_action(sme_conf,theory_pars.backfield,pf,theory_pars.quarks,simul_pars,rat_appr);
     
@@ -182,13 +182,13 @@ namespace nissa
 	
 	//change -, compute action
 	unsafe_su3_dag_prod_su3(conf[par][ieo][mu],exp_mod,sto);
-	stout_smear(sme_conf,conf,theory_pars.stout_pars);
+	theory_pars.fsmear_pars.smear(sme_conf,conf);
 	const double act_minus=
 	  compute_quark_action(sme_conf,theory_pars.backfield,pf,theory_pars.quarks,simul_pars,rat_appr);
 	
 	//change +, compute action
 	unsafe_su3_prod_su3(conf[par][ieo][mu],exp_mod,sto);
-	stout_smear(sme_conf,conf,theory_pars.stout_pars);
+	theory_pars.fsmear_pars.smear(sme_conf,conf);
 	const double act_plus=
 	  compute_quark_action(sme_conf,theory_pars.backfield,pf,theory_pars.quarks,simul_pars,rat_appr);
 	

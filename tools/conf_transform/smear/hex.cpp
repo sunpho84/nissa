@@ -57,7 +57,7 @@ void inMain(int narg,char **arg)
       if(ilev!=nlev)
 	{
 	  cool_time-=take_time();
-	  hex_smear_conf(conf,conf,alpha1,alpha2,alpha3);
+	  hex_smear_single_level(conf,conf,alpha1,alpha2,alpha3);
 	  //new_cool_eo_conf(conf,0,0);
 	  cool_time+=take_time();
 	}

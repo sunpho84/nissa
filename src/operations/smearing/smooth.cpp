@@ -31,7 +31,7 @@ namespace nissa
 	CRASH("reimplement");
 	break;
       case smooth_pars_t::HEX:
-	hex_smear_conf_single_level(smoothed_conf,smoothed_conf,sp.hex.alpha1,sp.hex.alpha2,sp.hex.alpha3);
+	hex_smear_single_level(smoothed_conf,smoothed_conf,sp.hex.alpha1,sp.hex.alpha2,sp.hex.alpha3,dirs);
 	break;
       case smooth_pars_t::APE:
 	ape_smear_conf(smoothed_conf,smoothed_conf,sp.ape.alpha,1,dirs,staple_min_dir);

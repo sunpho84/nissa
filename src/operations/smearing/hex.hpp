@@ -12,6 +12,7 @@
 
 namespace nissa
 {
+  /// Apply one HEX iteration to a lexicographic gauge configuration
   void hex_smear_single_level(LxField<quad_su3>& sm_conf,
 			      const LxField<quad_su3>& conf,
 			      const double& alpha1,
@@ -197,7 +198,7 @@ namespace nissa
     }
     
     void smear(LxField<quad_su3>& out,
-	       const LxField<quad_su3> in,
+	       const LxField<quad_su3>& in,
 	       const WhichDirs& dirs=allDirs) const
     {
       if(nlevels<1)
@@ -211,14 +212,14 @@ namespace nissa
 	  for(int iter=0;iter<nlevels;iter++)
 	    {
 	      temp=(iter==0)?in:out;
-	      smear_single_level(out,in,dirs);
+	      smear_single_level(out,temp,dirs);
 	      VERBOSITY_LV2_MASTER_PRINTF("hex_sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette(out));
 	    }
 	}
     }
     
     void smear(EoField<quad_su3>& outEo,
-	       const EoField<quad_su3> inEo,
+	       const EoField<quad_su3>& inEo,
 	       const WhichDirs& dirs=allDirs) const
     {
       LxField<quad_su3> inLx("inLx");
@@ -229,6 +230,7 @@ namespace nissa
     }
   };
   
+  /// Apply the requested number of HEX iterations
   void hex_smear(LxField<quad_su3>& ext_out,
 		 const LxField<quad_su3>& ext_in,
 		 const hex_pars_t& hex_pars,
