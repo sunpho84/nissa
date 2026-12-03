@@ -40,11 +40,11 @@ MeasPlaqPol
  MeasPoly = 0
 
 GaugeConf
- Path          =     "conf"            /* file where to store running conf */
+ Path             =  "conf"            /* file where to store running conf */
  StorePath        =  "stored_conf.%08d"     /* a 5 digit number id will be appended to this string */
- StoreEach      =    1              /* also 0 should work to avoid storing */
- StoreRunning =   1               /* if you put 1, it will store conf at each traj */
- StartCond        =  HOT            /* HOT or COLD (used only if no conf present at ConfPath) */
+ StoreEach        =   1              /* also 0 should work to avoid storing */
+ StoreRunning     =   1               /* if you put 1, it will store conf at each traj */
+ StartCond        =   HOT            /* HOT or COLD (used only if no conf present at ConfPath) */
 
 Run
  Walltime = 0
