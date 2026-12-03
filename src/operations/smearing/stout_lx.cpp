@@ -168,7 +168,9 @@ namespace nissa
 	    ing.prepareIngredients(sto_ste.Q);
 	    
 	    //compute the Lambda
-	    stouted_force_compute_Lambda(Lambda[A][mu],conf[A][mu],F[A][mu],&ing);
+	    su3 contraction;
+	    unsafe_su3_prod_su3(contraction,conf[A][mu],F[A][mu]);
+	    ing.computeLambda(Lambda[A][mu],contraction);
 	    
 	    //exp(iQ)
 	    su3 expiQ;
