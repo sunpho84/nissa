@@ -419,6 +419,19 @@ namespace nissa
     return lepton_loop;
   }
   
+  std::pair<int,bool> translateArgForN(const double _i)
+  {
+    if(_i<0 or _i>=8)
+      CRASH("unacceptable value %lg for i, must be in the range [0,8)",_i);
+    
+    const int ri=
+      round(_i);
+    
+    const int i=ri%4;
+    const bool conj=(ri>=4);
+    
+    return {i,conj};
+  }
   
   /// Insert the neutrino projected propagator
   LxField<complex> getNPP(const double& _i)
@@ -459,22 +472,31 @@ namespace nissa
 	multiply_from_left_by_x_space_twisted_propagator_by_fft(neutrinoProp,tmp,lep,tm_basis_t::WILSON_BASE,false);
       }
     
-    const int i=
-      round(_i);
+    /// Identify the part of the trace to be taken
+    const auto [i,conj]=translateArgForN(_i);
     
-    LxField<complex> NPP("NPP");
     const int alpha=((i<2)?2:3);
     const int beta=((i%2)?1:0);
-    PAR(0,
-	locVol,
-	CAPTURE(alpha,
-		beta,
-		TO_WRITE(NPP),
-		NP=cachedNeutrinoProp->getReadable()),
-	site,
-	{
-	  complex_copy(NPP[site],NP[site][alpha][beta]);
-	});
+    LxField<complex> NPP("NPP");
+    
+#define COPY_OR_CONJ(ACT)			\
+      PAR(0,					\
+	  locVol,				\
+	  CAPTURE(alpha,			\
+		  beta,				\
+		  TO_WRITE(NPP),			\
+		  NP=cachedNeutrinoProp->getReadable()),	\
+	  site,							\
+	  {							\
+	    complex_##ACT(NPP[site],NP[site][alpha][beta]);	\
+	  })
+    
+    if(conj)
+      COPY_OR_CONJ(conj);
+    else
+      COPY_OR_CONJ(copy);
+    
+#undef COPY_OR_CONJ
     
     return NPP;
   }
@@ -486,8 +508,8 @@ namespace nissa
     constexpr std::array<double,2> r{-1.0,+1.0};
     
     /// Identify the part of the trace to be taken
-    const int i=
-      round(_i);
+    const auto [i,conj]=translateArgForN(_i);
+    
     const int alpha=((i<2)?2:3);
     const int beta=((i%2)?1:0);
     
@@ -636,6 +658,16 @@ namespace nissa
     
     constexpr Momentum bc{};
     pass_spin1field_from_mom_to_x_space(l,l,bc,1/* sink of the photon propagator */,1 /* put the field in the middle of the link, i.e put e^ip/2*/);
+    
+    if(conj)
+      PAR(0,
+	  locVol,
+	  CAPTURE(TO_WRITE(l)),
+	  site,
+	  {
+	    for(int mu=0;mu<NDIM;mu++)
+	      l[site][mu][IM]=-l[site][mu][IM];
+	  });
     
     return l;
   }
