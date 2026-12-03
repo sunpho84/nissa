@@ -19,18 +19,11 @@ namespace nissa
     return beta*6*(1-plaq)*glbVol;
   }
   
-  //lx wrapper
-  inline double Wilson_action(const LxField<quad_su3>&lx_conf,
-			      const double& beta)
-  {
-    return Wilson_action(global_plaquette_lx_conf(lx_conf),beta);
-  }
-  
   template <typename C>
   double Wilson_action(const C& eo_conf,
 		       const double& beta)
   {
-    return Wilson_action(global_plaquette_eo_conf(eo_conf),beta);
+    return Wilson_action(global_plaquette(eo_conf),beta);
   }
 }
 

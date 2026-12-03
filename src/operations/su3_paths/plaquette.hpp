@@ -49,8 +49,8 @@ namespace nissa
   }
   
   /// Computes the global plaquette, separating timelike and not
-  inline void global_plaquette_lx_conf(complex& totplaq,
-				       const LxField<quad_su3>& conf)
+  inline void global_plaquette(complex& totplaq,
+			       const LxField<quad_su3>& conf)
   {
     LxField<complex> point_plaq("point_plaq");
     
@@ -70,17 +70,6 @@ namespace nissa
     point_plaq.reduce(temp);
     for(int ts=0;ts<2;ts++)
       totplaq[ts]=temp[ts]/(glbVol*NCOL*NCOL);
-  }
-  
-  /// Average plaquette
-  template <typename C>
-  double global_plaquette_lx_conf(const C& conf)
-  {
-    double plaq[2];
-    
-    global_plaquette_lx_conf(plaq,conf);
-    
-    return (plaq[0]+plaq[1])/2;
   }
   
   /////////////////////////////////////////////////////////////////
@@ -114,9 +103,8 @@ namespace nissa
       }
   }
   
-  template <typename Conf>
-  void global_plaquette_eo_conf(double* totplaq,
-				const Conf& conf)
+  inline void global_plaquette(double* totplaq,
+			       const EoField<quad_su3>& conf)
   {
     conf.updateHalo();
     
@@ -144,13 +132,42 @@ namespace nissa
   
   /// Average plaquette
   template <typename C>
-  double global_plaquette_eo_conf(const C& conf)
+  double global_plaquette(const C& conf)
   {
     double plaq[2];
     
-    global_plaquette_eo_conf(plaq,conf);
+    global_plaquette(plaq,conf);
     
     return (plaq[0]+plaq[1])/2;
+  }
+
+  /// Preserve the lexicographic plaquette interface for existing callers
+  inline void global_plaquette_lx_conf(double* out,
+                                      const LxField<quad_su3>& conf)
+  {
+    complex values;
+    global_plaquette(values,conf);
+    for(int i=0;i<2;i++)
+      out[i]=values[i];
+  }
+
+  /// Preserve the scalar lexicographic plaquette interface
+  inline double global_plaquette_lx_conf(const LxField<quad_su3>& conf)
+  {
+    return global_plaquette(conf);
+  }
+
+  /// Preserve the even/odd plaquette interface for existing callers
+  inline void global_plaquette_eo_conf(double* out,
+                                      const EoField<quad_su3>& conf)
+  {
+    global_plaquette(out,conf);
+  }
+
+  /// Preserve the scalar even/odd plaquette interface
+  inline double global_plaquette_eo_conf(const EoField<quad_su3>& conf)
+  {
+    return global_plaquette(conf);
   }
 }
 
