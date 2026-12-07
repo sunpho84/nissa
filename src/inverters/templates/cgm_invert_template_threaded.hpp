@@ -3,6 +3,7 @@
 #endif
 
 #include "base/bench.hpp"
+#include "base/debug.hpp"
 #include "base/field.hpp"
 #include "routines/ios.hpp"
 
@@ -92,14 +93,18 @@ namespace nissa
     std::vector<double> res(nShift);
     
     Field<double,T::fieldCoverage> buf("buf");
+	static bool asyncWarning{};
     do
       {
 	//     this is already iteration 0
 	final_iter=(++iter);
 	
 	//     -s=Ap
-	if(use_async_communications and iter>1)
-	  CRASH("reimplement");//CGM_FINISH_COMMUNICATING_BORDERS(p);
+	if(use_async_communications and iter>1 and not asyncWarning)
+	  {
+	    asyncWarning=true;
+	    WARNING("reimplement%s\n","async communications");//CGM_FINISH_COMMUNICATING_BORDERS(p);
+	  }
 	
 	cgm_inv_over_time+=take_time();
 	f(s,0.0,p);
@@ -195,8 +200,9 @@ namespace nissa
 	cgm_inv_over_time5+=take_time();
 	
 	//start the communications of the border
-	if(use_async_communications)
-	  CRASH("reimplement");//CGM_START_COMMUNICATING_BORDERS(p);
+	(void)asyncWarning;
+	// if(use_async_communications)
+	//   CRASH("reimplement");//CGM_START_COMMUNICATING_BORDERS(p);
 	
 	//     calculate
 	//     -alphas=alpha*zfs*betas/zas*beta
@@ -259,8 +265,9 @@ namespace nissa
       }
     while(nrun_shift>0 and iter<niter_max);
     
-    if(use_async_communications)
-      CRASH("reimplement");//CGM_FINISH_COMMUNICATING_BORDERS(p);
+    (void)asyncWarning;
+    // if(use_async_communications)
+    //   CRASH("reimplement");//CGM_FINISH_COMMUNICATING_BORDERS(p);
     
     //print the final true residue
     for(size_t iShift=0;iShift<nShift;iShift++)
