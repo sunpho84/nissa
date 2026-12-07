@@ -221,6 +221,7 @@
 %token TK_WILSON
 %token TK_TLSYM
 %token TK_IWASAKI
+%token TK_DBW2
 %type <gauge_action_name> gauge_action
 //background field
 %token TK_BKGRD_EM_FIELD
@@ -406,6 +407,7 @@ meta_command: TK_META_PRINT_SCANNED_INPUT '(' text ')' {FILE *fout=open_file($3-
 gauge_action: TK_GAUGE_ACTION '=' TK_WILSON {$$=WILSON_GAUGE_ACTION;};
             | TK_GAUGE_ACTION '=' TK_TLSYM {$$=TLSYM_GAUGE_ACTION;};
             | TK_GAUGE_ACTION '=' TK_IWASAKI {$$=IWASAKI_GAUGE_ACTION;};
+            | TK_GAUGE_ACTION '=' TK_DBW2 {$$=DBW2_GAUGE_ACTION;};
 
 each: TK_EACH '=' int_numb {$$=$3;};
 

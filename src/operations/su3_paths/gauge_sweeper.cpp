@@ -691,12 +691,13 @@ namespace nissa
     switch(gauge_action_name)
       {
       case WILSON_GAUGE_ACTION:
-	if(!Wilson_sweeper->staples_inited)
+	if(not Wilson_sweeper->staples_inited)
 	  init_Wilson_sweeper();
 	break;
       case TLSYM_GAUGE_ACTION:
       case IWASAKI_GAUGE_ACTION:
-	if(!Symanzik_sweeper->staples_inited)
+      case DBW2_GAUGE_ACTION:
+	if(not Symanzik_sweeper->staples_inited)
 	  init_Symanzik_sweeper();
 	break;
       case UNSPEC_GAUGE_ACTION:

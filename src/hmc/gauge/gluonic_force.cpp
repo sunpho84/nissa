@@ -49,11 +49,10 @@ namespace nissa
 	Wilson_force_lx_conf(F,conf,physics.beta);
 	break;
       case TLSYM_GAUGE_ACTION:
-	Symanzik_force_lx_conf(F,conf,physics.beta,C1_TLSYM);
-	break;
       case IWASAKI_GAUGE_ACTION:
-	Symanzik_force_lx_conf(F,conf,physics.beta,C1_IWASAKI);
-	break;
+      case DBW2_GAUGE_ACTION:
+        Symanzik_force_lx_conf(F,conf,physics.beta,gauge_action_rectangle_coefficient(physics.gauge_action_name));
+        break;
       default: CRASH("Unknown action");
       }
   }

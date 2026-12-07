@@ -172,6 +172,7 @@ GaugeAction DEBUG_PRINTF("Found GaugeAction\n");return TK_GAUGE_ACTION;
 Wilson DEBUG_PRINTF("Found Wilson\n");return TK_WILSON;
 tlSym DEBUG_PRINTF("Found tlSym\n");return TK_TLSYM;
 Iwasaki DEBUG_PRINTF("Found Iwasaki\n");return TK_IWASAKI;
+DBW2 DEBUG_PRINTF("Found DBW2\n");return TK_DBW2;
 
  /* topo potential */
 Theta DEBUG_PRINTF("Found Theta\n");return TK_THETA;

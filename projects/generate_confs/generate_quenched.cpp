@@ -433,6 +433,12 @@ double compute_Symanzik_action(double *paths,double C1)
 double compute_tlSym_action(double *paths) {return compute_Symanzik_action(paths,C1_TLSYM);}
 double compute_Iwasaki_action(double *paths) {return compute_Symanzik_action(paths,C1_IWASAKI);}
 
+// Compute the DBW2 action using the common plaquette and rectangle normalization
+double compute_DBW2_action(double *paths)
+{
+  return compute_Symanzik_action(paths,gauge_action_rectangle_coefficient(DBW2_GAUGE_ACTION));
+}
+
 //initialize the simulation
 void init_simulation(char *path)
 {
@@ -527,6 +533,10 @@ void init_simulation(char *path)
       break;
     case IWASAKI_GAUGE_ACTION:
       compute_action=compute_Iwasaki_action;
+      npaths_per_action=2;
+      break;
+    case DBW2_GAUGE_ACTION:
+      compute_action=compute_DBW2_action;
       npaths_per_action=2;
       break;
     default:

@@ -147,14 +147,12 @@ namespace nissa
 	sweeper=Wilson_sweeper;
 	break;
       case TLSYM_GAUGE_ACTION:
-	init_Symanzik_sweeper();
-	Symanzik_sweeper->C1=C1_TLSYM;
-	sweeper=Symanzik_sweeper;
       case IWASAKI_GAUGE_ACTION:
-	init_Symanzik_sweeper();
-	Symanzik_sweeper->C1=C1_IWASAKI;
-	sweeper=Symanzik_sweeper;
-	break;
+      case DBW2_GAUGE_ACTION:
+        init_Symanzik_sweeper();
+        Symanzik_sweeper->C1=gauge_action_rectangle_coefficient(gauge_action_name);
+        sweeper=Symanzik_sweeper;
+        break;
       case UNSPEC_GAUGE_ACTION:
 	CRASH("unspecified action");
       default:

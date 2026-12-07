@@ -11,6 +11,10 @@ namespace nissa
   constexpr double C1_TLSYM=-1.0/12;
   constexpr double C1_IWASAKI=-0.331;
   
+  /// DBW2 rectangle coefficient, with the plaquette coefficient given by get_C0
+  /// Convention: https://arxiv.org/abs/hep-lat/0512017, equation (3)
+  constexpr double C1_DBW2=-1.4088;
+  
   //return c0
   inline double get_C0(double C1)
   {
@@ -37,6 +41,14 @@ namespace nissa
 			const double& beta)
   {
     return Symanzik_action(lx_conf,beta,C1_IWASAKI);
+  }
+  
+  /// Compute the DBW2 plaquette-plus-rectangle action
+  template <typename T>
+  double DBW2_action(T&& conf,
+                     const double beta)
+  {
+    return Symanzik_action(conf,beta,C1_DBW2);
   }
 }
 
