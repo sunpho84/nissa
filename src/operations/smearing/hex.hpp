@@ -24,106 +24,10 @@ namespace nissa
 			      const double& alpha3,
 			      const WhichDirs& dirs=allDirs);
   
-  /// Access HEX links using the decoration level's indexing
-  template <int level>
-  struct HexLinks
-  {
-    static_assert(level>=0 and level<=3);
-    
-    /// View on link fields for this level
-    LxField<su3>* links;
-    
-    /// Select a link using the exclusion labels required by this level
-    LxField<su3>& operator()(const int mu,
-			     const int nu=0,
-			     const int rho=0,
-			     const int =0) const
-    {
-      int index;
-      
-      if constexpr(level==0 or level==3)
-        index=mu;
-      else if constexpr(level==1)
-        {
-          const int e=15^((1<<mu)+(1<<nu)+(1<<rho));
-          const int sigma=(e==2)+2*(e==4)+3*(e==8);
-          const int iSigma=sigma-(sigma>mu);
-          index=iSigma+(NDIM-1)*mu;
-        }
-      else
-        {
-          const int iNu=nu-(nu>mu);
-          index=iNu+(NDIM-1)*mu;
-        }
-      
-      return links[index];
-    }
-  };
-  
-  /// Sum the restricted forward and backward staples for one decoration
-  template <typename F,
-            typename... Tail>
-  void hex_compute_staples(LxField<su3>& out,
-                           const F& links,
-                           const int mu,
-                           const Tail&... excluded)
-  {
-    out.reset();
-    
-    for(int sigma=0;sigma<NDIM;sigma++)
-      {
-        bool include=true;
-        for(const int dir : {mu,excluded...})
-          include&=(sigma!=dir);
-        
-        if(include)
-          PAR(0,
-              locVol,
-              CAPTURE(mu,
-                      sigma,
-                      A=links(sigma,mu,excluded...).getReadable(),
-                      B=links(mu,excluded...,sigma).getReadable(),
-                      TO_WRITE(out)),
-              x,
-          {
-            const int muUp=loclxNeighup[x][mu];
-            const int sigmaDw=loclxNeighdw[x][sigma];
-            const int sigmaDwMuUp=loclxNeighdw[muUp][sigma];
-            su3 temp;
-            unsafe_su3_prod_su3(temp,A[x],B[loclxNeighup[x][sigma]]);
-            su3_summ_the_prod_su3_dag(out[x],temp,A[muUp]);
-            unsafe_su3_dag_prod_su3(temp,A[sigmaDw],B[sigmaDw]);
-            su3_summ_the_prod_su3(out[x],temp,A[sigmaDwMuUp]);
-          });
-      }
-  }
-  
-  /// Apply the exponential to a base link using a restricted staple sum
-  template <typename F,
-            typename... Tail>
-  void hex_smear_decoration(LxField<su3>& out,
-                            const double weight,
-                            const F& links,
-                            const LxField<su3>& base,
-                            const int mu,
-                            const Tail&... excluded)
-  {
-    hex_compute_staples(out,links,mu,excluded...);
-    PAR(0,
-        locVol,
-        CAPTURE(weight,
-                TO_READ(base),
-                TO_WRITE(out)),
-        x,
-    {
-      su3 omega,iQ,Q,expQ;
-      unsafe_su3_prod_su3_dag(omega,out[x],base[x]);
-      unsafe_su3_traceless_anti_hermitian_part(iQ,omega);
-      su3_prod_idouble(Q,iQ,-weight);
-      safe_hermitian_exact_i_exponentiate(expQ,Q);
-      unsafe_su3_prod_su3(out[x],expQ,base[x]);
-    });
-  }
+  /// Build the decorated stages from the original links stored at the start of links
+  void hex_build_decorations(LxField<su3>* links,
+                             const std::array<double,3>& alpha,
+                             const WhichDirs& dirs);
   
   /// Reverse the decorated stages one source staple pair at a time
   /// derivatives and links use the same stage ordering as HexSmearLevel::links
@@ -132,10 +36,6 @@ namespace nissa
                        LxField<su3>* links,
                        const std::array<double,3>& alpha,
                        const WhichDirs& dirs);
-  
-  /// Exchange the edges needed by the next decoration stage
-  void hex_update_edges(LxField<su3>* links,
-                         const int count);
   
   /// Retain the decorated links for one HEX iteration and its reverse derivative
   struct HexSmearLevel
@@ -154,7 +54,8 @@ namespace nissa
                   const double alpha2,
                   const double alpha3,
                   const WhichDirs& dirs=allDirs) :
-      links(2*NDIM+2*NDIM*(NDIM-1),{"hex_decoration",WITH_HALO_EDGES}),
+      links(2*NDIM+2*NDIM*(NDIM-1),
+	    {"hex_decoration",WITH_HALO_EDGES}),
       alpha{alpha1,alpha2,alpha3},
       dirs{dirs}
     {
@@ -163,41 +64,18 @@ namespace nissa
     /// Build all decorations from the input gauge configuration
     void smear(const LxField<quad_su3>& in)
     {
-      const HexLinks<0> links0{links.data()};
-      const HexLinks<1> links1{links.data()+NDIM};
-      const HexLinks<2> links2{links.data()+NDIM+NDIM*(NDIM-1)};
-      const HexLinks<3> links3{links.data()+NDIM+2*NDIM*(NDIM-1)};
-      
       for(int mu=0;mu<NDIM;mu++)
         PAR(0,
             locVol,
             CAPTURE(mu,
                     TO_READ(in),
-                    out=links0(mu).getWritable()),
+                    out=links[mu].getWritable()),
             x,
         {
           su3_copy(out[x],in[x][mu]);
         });
       
-      hex_update_edges(links0.links,NDIM);
-      for(int mu=0;mu<NDIM;mu++)
-        for(int nu=0;nu<NDIM;nu++)
-          for(int rho=nu+1;rho<NDIM;rho++)
-            if(mu!=nu and mu!=rho)
-              hex_smear_decoration(links1(mu,nu,rho),dirs[mu]?alpha[2]/2:0,
-                                   links0,links0(mu),mu,nu,rho);
-      
-      hex_update_edges(links1.links,NDIM*(NDIM-1));
-      for(int mu=0;mu<NDIM;mu++)
-        for(int nu=0;nu<NDIM;nu++)
-          if(mu!=nu)
-            hex_smear_decoration(links2(mu,nu),dirs[mu]?alpha[1]/4:0,
-                                 links1,links0(mu),mu,nu);
-      
-      hex_update_edges(links2.links,NDIM*(NDIM-1));
-      for(int mu=0;mu<NDIM;mu++)
-        hex_smear_decoration(links3(mu),dirs[mu]?alpha[0]/6:0,
-                             links2,links0(mu),mu);
+      hex_build_decorations(links.data(),alpha,dirs);
     }
     
     /// Copy the final decorations to the output gauge configuration
@@ -222,14 +100,12 @@ namespace nissa
       for(auto& derivative : derivatives)
         derivative.reset();
       
-      const HexLinks<0> force0{derivatives.data()};
-      const HexLinks<3> force3{derivatives.data()+NDIM+2*NDIM*(NDIM-1)};
       for(int mu=0;mu<NDIM;mu++)
         PAR(0,
             locVol,
             CAPTURE(mu,
                     TO_READ(force),
-                    out=force3(mu).getWritable()),
+                    out=derivatives[NDIM+2*NDIM*(NDIM-1)+mu].getWritable()),
             x,
         {
           su3_copy(out[x],force[x][mu]);
@@ -242,7 +118,7 @@ namespace nissa
             locVol,
             CAPTURE(mu,
                     TO_WRITE(force),
-                    in=force0(mu).getReadable()),
+                    in=derivatives[mu].getReadable()),
             x,
         {
           su3_copy(force[x][mu],in[x]);
