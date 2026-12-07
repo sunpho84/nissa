@@ -2,7 +2,7 @@
 #define _NICE_LINE_VALUE_HPP
 
 #include "runOptions.hpp"
-#include "sField.hpp"
+#include "tField.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -24,7 +24,7 @@ namespace nissa::nice
     bool diluteColor;
     
     /// Field owning every copy and diluted source component
-    SField field;
+    TField field;
     
     /// Capture the effective run settings for one line realization
     LineValue(const RunOptions& options,
@@ -56,7 +56,7 @@ namespace nissa::nice
   
   /// One general tensor, non-line lattice field, or realized line
   using TensorValue=
-    std::variant<Tensor,SField,LineValue>;
+    std::variant<Tensor,TField,LineValue>;
   
   /// Per-hit results indexed by stable task identity; consumed intermediates are empty
   using TaskValues=
