@@ -3,6 +3,8 @@
 #include "operations/smearing/fsmear.hpp"
 
 #include <cmath>
+#include <charconv>
+#include <string_view>
 
 using namespace nissa;
 
@@ -87,6 +89,15 @@ static void check_stack(const fsmear_pars_t& pars,
   LxField<quad_su3> derivative("derivative");
   LxField<quad_su3> variation("variation");
   paste_eo_parts_into_lx_vector(derivative,force);
+  
+  // Reusing the retained stack must not consume its forward link fields
+  split_lx_vector_into_eo_parts(force,incoming);
+  stack.remap(force);
+  paste_eo_parts_into_lx_vector(stacked,force);
+  stacked-=derivative;
+  if(stacked.norm2()>1e-24*(1+derivative.norm2()))
+    CRASH("Repeated force remap changed the derivative");
+  
   PAR(0,
       locVol,
       CAPTURE(TO_READ(in),
@@ -125,10 +136,86 @@ static void check_stack(const fsmear_pars_t& pars,
     CRASH("Smearing derivative failed, relative error %g",best);
 }
 
-/// Exercise identity, stout and nested HEX force propagation
-static void validate()
+/// Return elapsed wall time of a complete remap, using the slowest MPI rank
+static double measure_remap(FsmearStack& stack,
+                            EoField<quad_su3>& force,
+                            const EoField<quad_su3>& incoming,
+                            const int iterations)
 {
-  initGrid(8,4);
+  MPI_Barrier(MPI_COMM_WORLD);
+  const double start=MPI_Wtime();
+  for(int iteration=0;iteration<iterations;iteration++)
+    {
+      force=incoming;
+      stack.remap(force);
+    }
+  const double local=(MPI_Wtime()-start)/iterations;
+  double maximum;
+  MPI_Allreduce(&local,&maximum,1,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+  
+  return maximum;
+}
+
+/// Measure active lattice-buffer workspace after tuning, excluding the allocator cache
+static Size measure_workspace(FsmearStack& stack,
+                               EoField<quad_su3>& force,
+                               const EoField<quad_su3>& incoming)
+{
+  auto& used=memoryManager<defaultMemorySpace>()->usedSize;
+  const auto saved=used;
+  const Size baseline=used;
+  used.reset(baseline);
+  force=incoming;
+  stack.remap(force);
+  const Size extra=used.extreme()-baseline;
+  if(Size(used)!=baseline)
+    CRASH("HEX remap retained temporary lattice buffers");
+  
+  used=saved;
+  
+  return extra;
+}
+
+/// Time the HEX remap and measure active workspace after tuning
+static void benchmark_remaps(EoField<quad_su3>& original,
+                             const LxField<quad_su3>& incoming,
+                             const int iterations,
+                             const int batches)
+{
+  EoField<quad_su3> source("benchmark_source");
+  EoField<quad_su3> force("benchmark_force");
+  split_lx_vector_into_eo_parts(source,incoming);
+  for(const int nlevels : {1,2})
+    {
+      hex_pars_t hex;
+      hex.nlevels=nlevels;
+      hex.alpha1=0.95;
+      hex.alpha2=0.76;
+      hex.alpha3=0.38;
+      fsmear_pars_t pars;
+      pars.pars=hex;
+      FsmearStack stack(pars,original);
+      measure_remap(stack,force,source,2);
+      const Size workspaceBytes=measure_workspace(stack,force,source);
+      MASTER_PRINTF("HEX_MEMORY levels=%d workspace_bytes=%lld\n",
+                    nlevels,static_cast<long long>(workspaceBytes));
+      
+      for(int batch=0;batch<batches;batch++)
+        {
+          const double seconds=measure_remap(stack,force,source,iterations);
+          MASTER_PRINTF("HEX_REMAP levels=%d batch=%d ms=%.9g L=%d T=%d ranks=%d iterations=%d\n",
+                        nlevels,batch,1000*seconds,glbSize[1],glbSize[0],nranks,iterations);
+        }
+    }
+}
+
+/// Exercise identity, stout and nested HEX force propagation
+static void validate(const int length,
+                     const int time,
+                     const int iterations,
+                     const int batches)
+{
+  initGrid(time,length);
   LxField<quad_su3> in("in");
   LxField<quad_su3> tangent("tangent");
   LxField<quad_su3> incoming("incoming");
@@ -159,32 +246,55 @@ static void validate()
   EoField<quad_su3> original("original",WITH_HALO_EDGES);
   split_lx_vector_into_eo_parts(original,in);
   fsmear_pars_t pars;
-  check_stack(pars,original,in,tangent,incoming);
-  
-  for(const int nlevels : {1,2})
+  if(iterations>0)
+    benchmark_remaps(original,incoming,iterations,batches);
+  else
     {
-      stout_pars_t stout;
-      stout.nlevels=nlevels;
-      stout.rho=0.1;
-      pars.pars=stout;
       check_stack(pars,original,in,tangent,incoming);
       
-      hex_pars_t hex;
-      hex.nlevels=nlevels;
-      hex.alpha1=0.95;
-      hex.alpha2=0.76;
-      hex.alpha3=0.38;
-      pars.pars=hex;
+      for(const int nlevels : {1,2})
+        {
+          stout_pars_t stout;
+          stout.nlevels=nlevels;
+          stout.rho=0.1;
+          pars.pars=stout;
+          check_stack(pars,original,in,tangent,incoming);
+          
+          hex_pars_t hex;
+          hex.nlevels=nlevels;
+          hex.alpha1=0.95;
+          hex.alpha2=0.76;
+          hex.alpha3=0.38;
+          pars.pars=hex;
+          check_stack(pars,original,in,tangent,incoming);
+        }
+      hex_pars_t zero;
+      zero.nlevels=1;
+      zero.alpha1=zero.alpha2=zero.alpha3=0;
+      pars.pars=zero;
       check_stack(pars,original,in,tangent,incoming);
+      MASTER_PRINTF("PASS: smearing stacks and force derivatives\n");
     }
-  MASTER_PRINTF("PASS: smearing stacks and force derivatives\n");
 }
 
 int main(int narg,
          char** arg)
 {
   initNissa(narg,arg);
-  validate();
+  if(narg!=1 and narg!=5)
+    CRASH("Usage: smearing_force_validate [L T iterations batches]");
+  
+  int values[4]={4,8,0,0};
+  if(narg==5)
+    for(int i=0;i<4;i++)
+      {
+        const std::string_view input{arg[i+1]};
+        const auto result=std::from_chars(input.data(),input.data()+input.size(),values[i]);
+        if(result.ec!=std::errc{} or result.ptr!=input.data()+input.size() or values[i]<=0)
+          CRASH("Expected a positive integer, received '%s'",arg[i+1]);
+      }
+  
+  validate(values[0],values[1],values[2],values[3]);
   closeNissa();
   
   return 0;

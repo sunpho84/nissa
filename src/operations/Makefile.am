@@ -9,6 +9,7 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/source.cpp \
 	%D%/smearing/APE.cpp \
 	%D%/smearing/hex.cpp \
+	%D%/smearing/hex_force.cpp \
 	%D%/smearing/HYP.cpp \
 	%D%/smearing/smooth.cpp \
 	%D%/smearing/stout_eo.cpp \
