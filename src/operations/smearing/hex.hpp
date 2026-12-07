@@ -5,10 +5,14 @@
 # include "config.hpp"
 #endif
 
+#include <array>
+#include <sstream>
+
 #include "base/field.hpp"
 #include "geometry/geometry_mix.hpp"
 #include "operations/su3_paths/plaquette.hpp"
 #include "new_types/su3.hpp"
+#include "new_types/su3_op.hpp"
 
 namespace nissa
 {
@@ -56,67 +60,203 @@ namespace nissa
     }
   };
   
+  /// Sum the restricted forward and backward staples for one decoration
   template <typename F,
-	    typename...Tail>
-  void sme(LxField<su3>& lOut,
-	   const double& alpha,
-	   const F& V,
-	   const LxField<su3>& U,
-	   const int& mu,
-	   const Tail&...a)
+            typename... Tail>
+  void hex_compute_staples(LxField<su3>& out,
+                           const F& links,
+                           const int mu,
+                           const Tail&... excluded)
   {
-    lOut.reset();
+    out.reset();
     
     for(int sigma=0;sigma<NDIM;sigma++)
       {
-	bool toDo=true;
-	for(const auto& i : {mu,a...})
-	  toDo&=(i!=sigma);
-	
-	if(toDo)
-	  PAR(0,locVol,
-	      CAPTURE(mu,
-		      sigma,
-		      A=V(sigma,mu,a...).getReadable(),
-		      B=V(mu,a...,sigma).getReadable(),
-		      TO_WRITE(lOut)),
-	      iVol,
-	      {
-		su3 temp;
-		
-		const int muUp=loclxNeighup[iVol][mu];
-		
-		unsafe_su3_prod_su3(temp,A[iVol],B[loclxNeighup[iVol][sigma]]);
-		su3_summ_the_prod_su3_dag(lOut[iVol],temp,A[muUp]);
-		
-		const int sigmaDw=loclxNeighdw[iVol][sigma];
-		const int sigmaDwMuUp=loclxNeighdw[muUp][sigma];
-		
-		unsafe_su3_dag_prod_su3(temp,A[sigmaDw],B[sigmaDw]);
-		su3_summ_the_prod_su3(lOut[iVol],temp,A[sigmaDwMuUp]);
-	      });
+        bool include=true;
+        for(const int dir : {mu,excluded...})
+          include&=(sigma!=dir);
+        
+        if(include)
+          PAR(0,
+              locVol,
+              CAPTURE(mu,
+                      sigma,
+                      A=links(sigma,mu,excluded...).getReadable(),
+                      B=links(mu,excluded...,sigma).getReadable(),
+                      TO_WRITE(out)),
+              x,
+          {
+            const int muUp=loclxNeighup[x][mu];
+            const int sigmaDw=loclxNeighdw[x][sigma];
+            const int sigmaDwMuUp=loclxNeighdw[muUp][sigma];
+            su3 temp;
+            unsafe_su3_prod_su3(temp,A[x],B[loclxNeighup[x][sigma]]);
+            su3_summ_the_prod_su3_dag(out[x],temp,A[muUp]);
+            unsafe_su3_dag_prod_su3(temp,A[sigmaDw],B[sigmaDw]);
+            su3_summ_the_prod_su3(out[x],temp,A[sigmaDwMuUp]);
+          });
       }
-    
-    PAR(0,
-	locVol,
-	CAPTURE(TO_WRITE(lOut),
-		TO_READ(U),
-		alpha),
-	iVol,
-      {
-	su3 temp1,temp2;
-	
-	unsafe_su3_prod_su3_dag(temp1,lOut[iVol],U[iVol]);
-	unsafe_su3_traceless_anti_hermitian_part(temp2,temp1);
-	
-	su3 Q;
-	unsafe_su3_traceless_anti_hermitian_part(Q,temp2);
-	su3_prodassign_idouble(Q,-alpha);
-	
-	safe_hermitian_exact_i_exponentiate(Q,Q);
-	unsafe_su3_prod_su3(lOut[iVol],Q,U[iVol]);
-      });
   }
+  
+  /// Apply the exponential to a base link using a restricted staple sum
+  template <typename F,
+            typename... Tail>
+  void hex_smear_decoration(LxField<su3>& out,
+                            const double weight,
+                            const F& links,
+                            const LxField<su3>& base,
+                            const int mu,
+                            const Tail&... excluded)
+  {
+    hex_compute_staples(out,links,mu,excluded...);
+    PAR(0,
+        locVol,
+        CAPTURE(weight,
+                TO_READ(base),
+                TO_WRITE(out)),
+        x,
+    {
+      su3 omega,iQ,Q,expQ;
+      unsafe_su3_prod_su3_dag(omega,out[x],base[x]);
+      unsafe_su3_traceless_anti_hermitian_part(iQ,omega);
+      su3_prod_idouble(Q,iQ,-weight);
+      safe_hermitian_exact_i_exponentiate(expQ,Q);
+      unsafe_su3_prod_su3(out[x],expQ,base[x]);
+    });
+  }
+  
+  /// Reverse the decorated stages one source staple pair at a time
+  /// derivatives and links use the same stage ordering as HexSmearLevel::links
+  /// Incoming derivative fields are consumed and reused for the staple derivatives
+  void hex_remap_force(LxField<su3>* derivatives,
+                       LxField<su3>* links,
+                       const std::array<double,3>& alpha,
+                       const WhichDirs& dirs);
+  
+  /// Exchange the edges needed by the next decoration stage
+  void hex_update_edges(LxField<su3>* links,
+                         const int count);
+  
+  /// Retain the decorated links for one HEX iteration and its reverse derivative
+  struct HexSmearLevel
+  {
+    /// Original, inner, middle and final link fields, in that order
+    std::vector<LxField<su3>> links;
+    
+    /// Coefficients used when constructing this level
+    std::array<double,3> alpha;
+    
+    /// Directions smeared in this level
+    WhichDirs dirs;
+    
+    /// Allocate the decorated fields and retain the numerical settings
+    HexSmearLevel(const double alpha1,
+                  const double alpha2,
+                  const double alpha3,
+                  const WhichDirs& dirs=allDirs) :
+      links(2*NDIM+2*NDIM*(NDIM-1),{"hex_decoration",WITH_HALO_EDGES}),
+      alpha{alpha1,alpha2,alpha3},
+      dirs{dirs}
+    {
+    }
+    
+    /// Build all decorations from the input gauge configuration
+    void smear(const LxField<quad_su3>& in)
+    {
+      const HexLinks<0> links0{links.data()};
+      const HexLinks<1> links1{links.data()+NDIM};
+      const HexLinks<2> links2{links.data()+NDIM+NDIM*(NDIM-1)};
+      const HexLinks<3> links3{links.data()+NDIM+2*NDIM*(NDIM-1)};
+      
+      for(int mu=0;mu<NDIM;mu++)
+        PAR(0,
+            locVol,
+            CAPTURE(mu,
+                    TO_READ(in),
+                    out=links0(mu).getWritable()),
+            x,
+        {
+          su3_copy(out[x],in[x][mu]);
+        });
+      
+      hex_update_edges(links0.links,NDIM);
+      for(int mu=0;mu<NDIM;mu++)
+        for(int nu=0;nu<NDIM;nu++)
+          for(int rho=nu+1;rho<NDIM;rho++)
+            if(mu!=nu and mu!=rho)
+              hex_smear_decoration(links1(mu,nu,rho),dirs[mu]?alpha[2]/2:0,
+                                   links0,links0(mu),mu,nu,rho);
+      
+      hex_update_edges(links1.links,NDIM*(NDIM-1));
+      for(int mu=0;mu<NDIM;mu++)
+        for(int nu=0;nu<NDIM;nu++)
+          if(mu!=nu)
+            hex_smear_decoration(links2(mu,nu),dirs[mu]?alpha[1]/4:0,
+                                 links1,links0(mu),mu,nu);
+      
+      hex_update_edges(links2.links,NDIM*(NDIM-1));
+      for(int mu=0;mu<NDIM;mu++)
+        hex_smear_decoration(links3(mu),dirs[mu]?alpha[0]/6:0,
+                             links2,links0(mu),mu);
+    }
+    
+    /// Copy the final decorations to the output gauge configuration
+    void copy_output(LxField<quad_su3>& out) const
+    {
+      for(int mu=0;mu<NDIM;mu++)
+        PAR(0,
+            locVol,
+            CAPTURE(mu,
+                    TO_WRITE(out),
+                    in=links[NDIM+2*NDIM*(NDIM-1)+mu].getReadable()),
+            x,
+        {
+          su3_copy(out[x][mu],in[x]);
+        });
+    }
+    
+    /// Propagate an unprojected derivative back to the original links
+    void remap(LxField<quad_su3>& force)
+    {
+      std::vector<LxField<su3>> derivatives(links.size(),{"hex_derivative",WITH_HALO_EDGES});
+      for(auto& derivative : derivatives)
+        derivative.reset();
+      
+      const HexLinks<0> force0{derivatives.data()};
+      const HexLinks<3> force3{derivatives.data()+NDIM+2*NDIM*(NDIM-1)};
+      for(int mu=0;mu<NDIM;mu++)
+        PAR(0,
+            locVol,
+            CAPTURE(mu,
+                    TO_READ(force),
+                    out=force3(mu).getWritable()),
+            x,
+        {
+          su3_copy(out[x],force[x][mu]);
+        });
+      
+      hex_remap_force(derivatives.data(),links.data(),alpha,dirs);
+      
+      for(int mu=0;mu<NDIM;mu++)
+        PAR(0,
+            locVol,
+            CAPTURE(mu,
+                    TO_WRITE(force),
+                    in=force0(mu).getReadable()),
+            x,
+        {
+          su3_copy(force[x][mu],in[x]);
+        });
+    }
+  };
+  
+  /// Smear one HEX iteration through the lexicographic implementation
+  void hex_smear_single_level(EoField<quad_su3>& out,
+                             const EoField<quad_su3>& in,
+                             const double& alpha1,
+                             const double& alpha2,
+                             const double& alpha3,
+                             const WhichDirs& dirs=allDirs);
   
   //parameters to hex
   struct hex_pars_t
@@ -236,150 +376,6 @@ namespace nissa
 		 const hex_pars_t& hex_pars,
 		 const WhichDirs& dirs=allDirs);
   
-  /// Hex smear the conf
-  template <template<typename> typename F>
-  void hex_smear_single_level(F<quad_su3>& sm_conf,
-				   const F<quad_su3>& conf,
-				   const double& alpha1,
-				   const double& alpha2,
-				   const double& alpha3,
-				   const WhichDirs& dirs)
-  {
-    const int nDecLevels=4;
-    
-    const int nDecsPerLevel[]=
-      {NDIM,
-       NDIM*(NDIM-1),
-       NDIM*(NDIM-1),
-       NDIM};
-    
-    const int nDecTot=
-		nDecsPerLevel[0]+nDecsPerLevel[1]+nDecsPerLevel[2]+nDecsPerLevel[3];
-    std::vector<LxField<su3>> linksAllDecs(nDecTot,{"Dec",WITH_HALO_EDGES});
-    
-    std::vector<LxField<su3>*> linksDecsPerLev(nDecLevels);
-    linksDecsPerLev[0]=&linksAllDecs[0];
-    for(int iDecLev=1;iDecLev<nDecLevels;iDecLev++)
-      linksDecsPerLev[iDecLev]=linksDecsPerLev[iDecLev-1]+nDecsPerLevel[iDecLev-1];
-    
-    auto communicateDecsForLev=
-      [linksDecsPerLev,
-       nDecsPerLevel](const int& iLev)
-      {
-	for(int iDec=0;iDec<nDecsPerLevel[iLev];iDec++)
-	  {
-	    LxField<su3>& o=linksDecsPerLev[iLev][iDec];
-	    o.invalidateHalo();
-	    o.updateEdges();
-	  }
-      };
-    
-    /////////////////////////////////////////////////////////////////
-    
-    /// Level0
-    
-    const HexLinks<0> links0{linksDecsPerLev[0]};
-    
-    for(int mu=0;mu<NDIM;mu++)
-      if constexpr(std::is_same_v<F<quad_su3>,LxField<quad_su3>>)
-	PAR(0,
-	  locVol,
-	  CAPTURE(mu,
-		  TO_READ(conf),
-		  u=links0(mu).getWritable()),
-	  A,
-	  {
-	    su3_copy(u[A],conf[A][mu]);
-	  });
-      else
-	for(int par=0;par<2;par++)
-	  PAR(0,
-	      locVolh,
-	      CAPTURE(mu,
-		      par,
-		      TO_READ(conf),
-		      u=links0(mu).getWritable()),
-	      A,
-	      {
-		su3_copy(u[loclx_of_loceo[par][A]],conf[par][A][mu]);
-	      });
-  
-    communicateDecsForLev(0);
-    
-    /////////////////////////////////////////////////////////////////
-    
-    /// Level1
-    
-    const HexLinks<1> links1{linksDecsPerLev[1]};
-    
-    for(int mu=0;mu<NDIM;mu++)
-      for(int iNu=0;iNu<NDIM-1;iNu++)
-	for(int iRho=0;iRho<NDIM-2;iRho++)
-	  {
-	    const int nu=perpDirs[mu][iNu];
-	    const int rho=perp2Dirs[mu][iNu][iRho];
-	    
-	    if(rho>nu)
-	      sme(links1(mu,nu,rho),
-		  dirs[mu]?(alpha3/2):0.0,
-		  links0,
-		  links0(mu),
-		  mu,
-		  nu,
-		  rho);
-	  }
-    
-    communicateDecsForLev(1);
-    
-    /////////////////////////////////////////////////////////////////
-    
-    //Level2
-    
-    const HexLinks<2> links2{linksDecsPerLev[2]};
-    
-    for(int mu=0;mu<NDIM;mu++)
-      for(int iNu=0;iNu<NDIM-1;iNu++)
-	{
-	  const int nu=perpDirs[mu][iNu];
-	  sme(links2(mu,nu),
-	      dirs[mu]?(alpha2/4):0.0,
-	      links1,
-	      links0(mu),
-	      mu,
-	      nu);
-	}
-    
-    communicateDecsForLev(2);
-    
-    /////////////////////////////////////////////////////////////////
-    
-    /// Level3
-    
-    const HexLinks<3> links3{linksDecsPerLev[3]};
-    
-    for(int mu=0;mu<NDIM;mu++)
-      sme(links3(mu),
-	  dirs[mu]?(alpha1/6):0.0,
-	  links2,
-	  links0(mu),
-	  mu);
-    
-    /////////////////////////////////////////////////////////////////
-    
-    for(int mu=0;mu<NDIM;mu++)
-	PAR(0,
-	    locVol,
-	    CAPTURE(mu,
-		    TO_WRITE(sm_conf),
-		    u=links3(mu).getReadable()),
-	    A,
-	    {
-	      if constexpr(std::is_same_v<F<quad_su3>,LxField<quad_su3>>)
-		su3_copy(sm_conf[A][mu],u[A]);
-	      else
-		su3_copy(sm_conf[loclx_parity[A]][loceo_of_loclx[A]][mu],u[A]);
-	      });
-  }
 }
 
 #endif
