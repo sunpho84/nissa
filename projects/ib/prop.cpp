@@ -514,7 +514,7 @@ namespace nissa
     const int beta=((i%2)?1:0);
     
     /// Result to be returned
-    LxField<spin1field> l("l");
+    LxField<spin1field> l("l",WITH_HALO);
     l.reset();
     
     /// Kinematic invariants
