@@ -125,21 +125,9 @@ namespace nissa
       compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue);
     else
       {
-	//allocate the stack of confs: conf is binded to sme_conf[0]
-	std::vector<EoField<quad_su3>*> sme_conf;
-	stout_smear_conf_stack_allocate(sme_conf,conf,nlevls);
-	
-	//smear iteratively retaining all the stack
-	physics.fsmear_pars.smear_whole_stack(sme_conf,conf);
-	
-	//compute the force in terms of the most smeared conf
-	compute_quark_force_no_stout_remapping(F,*(sme_conf[nlevls]),pf,physics,appr,residue);
-	
-	//remap the force backward
-	stouted_force_remap(F,sme_conf,physics.stout_pars);
-	
-	//now free the stack of confs
-	stout_smear_conf_stack_free(sme_conf,nlevls);
+        FsmearStack stack(physics.fsmear_pars,conf);
+        compute_quark_force_no_stout_remapping(F,stack.final_conf(),pf,physics,appr,residue);
+        stack.remap(F);
       }
     
     compute_quark_force_finish_computation(F,conf);
