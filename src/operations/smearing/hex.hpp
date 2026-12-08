@@ -229,7 +229,13 @@ namespace nissa
 	    {
 	      temp=(iter==0)?in:out;
 	      smear_single_level(out,temp,dirs);
-	      VERBOSITY_LV2_MASTER_PRINTF("hex_sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette(out));
+	      
+	      // Reuse the halo-bearing workspace for the diagnostic plaquette
+	      if(VERBOSITY_LV2)
+		{
+		  temp=out;
+		  MASTER_PRINTF("hex_sme_step %d, plaquette: %16.16lg\n",iter+1,global_plaquette(temp));
+		}
 	    }
 	}
     }
