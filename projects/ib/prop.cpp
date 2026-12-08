@@ -1161,6 +1161,8 @@ namespace nissa
     if(ext_field)
       delete ext_field;
     
+    MASTER_PRINTF("Source norm: %.16lg\n",loop_source.norm2());
+    
     source_time+=take_time();
     nsource_tot++;
   }
