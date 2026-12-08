@@ -5,6 +5,9 @@
 # include "config.hpp"
 #endif
 
+#include <array>
+#include <vector>
+
 #include <math.h>
 #include <stdio.h>
 
@@ -19,7 +22,7 @@
 
 #define PROVIDE_COMPLEX_VECTOR(NAME,SIZE)				\
 		  std::vector<std::array<double,2>> _ ## NAME(SIZE);	\
-		  complex* NAME=(complex*)&_ ## NAME
+		  complex* NAME=reinterpret_cast<complex*>(_ ## NAME.data())
 		  
 namespace nissa
 {
