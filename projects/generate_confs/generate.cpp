@@ -1653,12 +1653,21 @@ void run_program_for_analysis()
 }
 
 //print the statistic
-void print_stat(const char *what,double time,int n,int64_t flops=0)
+void print_stat(const char* what,
+		const double time,
+		const int n,
+		const int64_t flops=0)
 {
-  double tot_time=take_time()-init_time;
-  MASTER_PRINTF("time to %s %d times: %lg s (%2.2g %c tot), %lg per iter",what,n,time,time*100/tot_time,'%',time/std::max(n,1));
-  if(flops) MASTER_PRINTF(", %lg MFlop/s\n",flops*1e-6*n/(time?time:1));
-  else MASTER_PRINTF("\n");
+  const double tot_time=take_time()-init_time;
+  
+  if(n)
+    {  
+      MASTER_PRINTF("time to %s %d times: %lg s (%2.2g %c tot), %lg per iter",what,n,time,time*100/tot_time,'%',time/std::max(n,1));
+      if(flops)
+	MASTER_PRINTF(", %lg MFlop/s\n",flops*1e-6*n/(time?time:1));
+      else
+	MASTER_PRINTF("\n");
+    }
 }
 
 void in_main(int narg,char **arg)
@@ -1685,8 +1694,10 @@ void in_main(int narg,char **arg)
   print_stat("cgm invert (overhead5)",cgm_inv_over_time5,ncgm_inv);
   print_stat("cgm invert (overhead6)",cgm_inv_over_time6,ncgm_inv);
   print_stat("cg invert (overhead)",cg_inv_over_time,ncg_inv);
-  print_stat("stout smearing",sto_time,nsto);
-  print_stat("stout remapping",sto_remap_time,nsto_remap);
+  print_stat("stout smearing",stout_time,nstout);
+  print_stat("stout remapping",stout_remap_time,nstout_remap);
+  print_stat("hex smearing",hex_time,nhex);
+  print_stat("hex remapping",hex_remap_time,nhex_remap);
   print_stat("compute gluon force",gluon_force_time,ngluon_force,((drv->sea_theory().gauge_action_name!=WILSON_GAUGE_ACTION)?
 								  flops_per_link_gauge_tlSym:flops_per_link_gauge_Wilson)*NDIM*locVol);
   print_stat("compute quark force (overhead)",quark_force_over_time,nquark_force_over);

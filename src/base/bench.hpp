@@ -7,46 +7,43 @@
 
 #include "new_types/su3.hpp"
 
-#ifndef EXTERN_BENCH
-# define EXTERN_BENCH extern
-# define EQUAL_ZERO
-#else
-# define EQUAL_ZERO =0
-#endif
-
 namespace nissa
 {
   //timings
-  EXTERN_BENCH double tot_time EQUAL_ZERO;
+  inline double tot_time{};
   
-  EXTERN_BENCH double tot_comm_time EQUAL_ZERO;
-  EXTERN_BENCH int ntot_comm EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time1 EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time2 EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time3 EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time4 EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time5 EQUAL_ZERO;
-  EXTERN_BENCH double cgm_inv_over_time6 EQUAL_ZERO;
-  EXTERN_BENCH double cg_inv_over_time EQUAL_ZERO;
-  EXTERN_BENCH int ncgm_inv,ncg_inv EQUAL_ZERO;
-  EXTERN_BENCH double portable_stD_app_time EQUAL_ZERO;
-  EXTERN_BENCH int nportable_stD_app EQUAL_ZERO;
-  EXTERN_BENCH int nsto EQUAL_ZERO;
-  EXTERN_BENCH double sto_time EQUAL_ZERO;
-  EXTERN_BENCH int nsto_remap EQUAL_ZERO;
-  EXTERN_BENCH double sto_remap_time EQUAL_ZERO;
-  EXTERN_BENCH int ngluon_force EQUAL_ZERO;
-  EXTERN_BENCH double gluon_force_time EQUAL_ZERO;
-  EXTERN_BENCH double remap_time EQUAL_ZERO;
-  EXTERN_BENCH int nremap EQUAL_ZERO;
-  EXTERN_BENCH double conf_evolve_time EQUAL_ZERO;
-  EXTERN_BENCH int nconf_evolve EQUAL_ZERO;
-  EXTERN_BENCH double quark_force_over_time EQUAL_ZERO;
-  EXTERN_BENCH int nquark_force_over EQUAL_ZERO;
-  EXTERN_BENCH double unitarize_time EQUAL_ZERO;
-  EXTERN_BENCH int nunitarize EQUAL_ZERO;
-  EXTERN_BENCH int perform_benchmark;
+  inline double tot_comm_time{};
+  inline int ntot_comm{};
+  inline double cgm_inv_over_time{};
+  inline double cgm_inv_over_time1{};
+  inline double cgm_inv_over_time2{};
+  inline double cgm_inv_over_time3{};
+  inline double cgm_inv_over_time4{};
+  inline double cgm_inv_over_time5{};
+  inline double cgm_inv_over_time6{};
+  inline double cg_inv_over_time{};
+  inline int ncgm_inv,ncg_inv{};
+  inline double portable_stD_app_time{};
+  inline int nportable_stD_app{};
+  inline int nstout{};
+  inline double stout_time{};
+  inline int nhex{};
+  inline double hex_time{};
+  inline int nstout_remap{};
+  inline double stout_remap_time{};
+  inline int nhex_remap{};
+  inline double hex_remap_time{};
+  inline int ngluon_force{};
+  inline double gluon_force_time{};
+  inline double remap_time{};
+  inline int nremap{};
+  inline double conf_evolve_time{};
+  inline int nconf_evolve{};
+  inline double quark_force_over_time{};
+  inline int nquark_force_over{};
+  inline double unitarize_time{};
+  inline int nunitarize{};
+  inline int perform_benchmark;
  #define NISSA_DEFAULT_PERFORM_BENCHMARK 0
   
 #define UNPAUSE_TIMING(TIME) TIME-=take_time()
@@ -67,8 +64,5 @@ namespace nissa
   const int flops_per_link_gauge_tlSym=((28*(NDIM-1)+2/*sq+rect*/+1/*close*/)*flops_per_su3_prod+(11+1/*TA*/)*flops_per_su3_summ);
   const int flops_per_link_gauge_Wilson=((6*(NDIM-1)+1/*close*/)*flops_per_su3_prod+(2+1/*TA*/)*flops_per_su3_summ);
 }
-
-#undef EXTERN_BENCH
-#undef EQUAL_ZERO
 
 #endif

@@ -4,8 +4,7 @@
 
 #include <chrono>
 
-#define EXTERN_BENCH
-# include <base/bench.hpp>
+#include <base/bench.hpp>
 
 #include <base/field.hpp>
 #include <base/vectors.hpp>

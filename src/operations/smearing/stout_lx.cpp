@@ -76,7 +76,7 @@ namespace nissa
       stout_smear_single_level(out,(LxField<quad_su3>)in,rho,dirs);
     else
       {
-	START_TIMING(sto_time,nsto);
+	START_TIMING(stout_time,nstout);
 	
 	in.updateEdges();
 	
@@ -97,7 +97,7 @@ namespace nissa
 		  unsafe_su3_prod_su3(out[A][mu],expiQ,in[A][mu]);
 		});
 	
-	STOP_TIMING(sto_time);
+	STOP_TIMING(stout_time);
       }
   }
   
@@ -256,7 +256,7 @@ namespace nissa
 			   const stout_pars_t* stout_pars)
   {
     
-    START_TIMING(sto_remap_time,nsto_remap);
+    START_TIMING(stout_remap_time,nstout_remap);
     
     for(int i=stout_pars->nlevels-1;i>=0;i--)
       {
@@ -264,6 +264,6 @@ namespace nissa
 	stouted_force_remap_step(F,*sme_conf[i],stout_pars->rho);
       }
     
-    STOP_TIMING(sto_remap_time);
+    STOP_TIMING(stout_remap_time);
   }
 }

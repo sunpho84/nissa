@@ -64,6 +64,8 @@ namespace nissa
     /// Build all decorations from the input gauge configuration
     void smear(const LxField<quad_su3>& in)
     {
+      START_TIMING(hex_time,nhex);
+      
       for(int mu=0;mu<NDIM;mu++)
         PAR(0,
             locVol,
@@ -76,6 +78,8 @@ namespace nissa
         });
       
       hex_build_decorations(links.data(),alpha,dirs);
+      
+      STOP_TIMING(hex_time);
     }
     
     /// Copy the final decorations to the output gauge configuration

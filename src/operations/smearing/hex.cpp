@@ -402,6 +402,8 @@ namespace nissa
     
     const HexLinks<3> force3{derivatives+NDIM+2*NDIM*(NDIM-1)};
     
+    START_TIMING(hex_remap_time,nhex_remap);
+    
     for(int mu=0;mu<NDIM;mu++)
       hex_reverse_decoration(force0(mu),force2,force3(mu),dirs[mu]?alpha[0]/6:0,
                               links2,links0(mu),mu);
@@ -418,5 +420,7 @@ namespace nissa
           if(mu!=nu and mu!=rho)
             hex_reverse_decoration(force0(mu),force0,force1(mu,nu,rho),dirs[mu]?alpha[2]/2:0,
                                     links0,links0(mu),mu,nu,rho);
+    
+    STOP_TIMING(hex_remap_time);
   }
 }

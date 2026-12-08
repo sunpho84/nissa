@@ -20,7 +20,7 @@ namespace nissa
 				const double& rho,
 				const WhichDirs& dirs)
   {
-    START_TIMING(sto_time,nsto);
+    START_TIMING(stout_time,nstout);
     
     if(in==out) CRASH("in==out");
     
@@ -143,7 +143,7 @@ namespace nissa
     // 	}
     
     // CRASH("w");
-    STOP_TIMING(sto_time);
+    STOP_TIMING(stout_time);
   }
   
   //smear n times, using only one additional vectors
@@ -293,8 +293,8 @@ namespace nissa
 			   const std::vector<EoField<quad_su3>*>& sme_conf,
 			   const stout_pars_t& stout_pars)
   {
-    sto_remap_time-=take_time();
-    nsto_remap++;
+    stout_remap_time-=take_time();
+    nstout_remap++;
     
     for(int i=stout_pars.nlevels-1;i>=0;i--)
       {
@@ -302,6 +302,6 @@ namespace nissa
 	stouted_force_remap_step(F,*(sme_conf[i]),stout_pars.rho);
       }
     
-    sto_remap_time+=take_time();
+    stout_remap_time+=take_time();
   }
 }
