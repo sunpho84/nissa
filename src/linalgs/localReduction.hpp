@@ -6,6 +6,28 @@
 
 namespace nissa
 {
+  /// Apply a field reduction functor independently to each scalar component
+  template <typename T,
+            typename F>
+  struct ComponentwiseReduction
+  {
+    /// Operation on the field's fundamental value type
+    F op;
+    
+    /// Accept native arrays and layout-aware field proxies alike
+    template <typename A,
+              typename B>
+    CUDA_HOST_AND_DEVICE void operator()(A&& out,
+					 const B& in) const
+    {
+      if constexpr(std::is_array_v<T>)
+        for(size_t i=0;i<std::extent_v<T>;i++)
+          ComponentwiseReduction<std::remove_extent_t<T>,F>{op}(out[i],in[i]);
+      else
+        op(out,in);
+    }
+  };
+  
   /// Local algorithm only; the global MPI collective is shared by both versions
   enum class LocalReductionVersion{V1=1,V2=2};
   

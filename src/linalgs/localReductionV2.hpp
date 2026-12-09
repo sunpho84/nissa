@@ -21,6 +21,7 @@
 /// The input is read-only, so tuning can repeat both kernels without backup or refill
 /// CUDA uses runtime block dimensions and dynamically sized shared memory by default
 /// Unsupported value representations retain the explicitly reported v1 fallback
+/// See doc/local-reduction.md for the two-stage algorithm and its ordinary-tuner integration
 namespace nissa
 {
   namespace localReductionDetails
@@ -208,7 +209,8 @@ namespace nissa
       return entry->second;
     }
     
-    /// Tune read-only reductions without executing backup hooks left by another parallel loop
+    /// Use the ordinary block-size search for a complete synchronous two-kernel reduction
+    /// Isolate unrelated backup hooks because trials only read input and overwrite scratch
     template <typename Launch>
     int tuneBlockSize(const int id,
                       const int64_t perSlice,
@@ -244,104 +246,116 @@ namespace nissa
     const int64_t perSlice=n/nslices;
 #ifdef USE_CUDA
     // Limit candidate sizes using the device and both kernels' resource limits
-    if constexpr(std::is_arithmetic_v<std::remove_all_extents_t<T>> and sizeof(T)<=128)
+    if constexpr(B::memorySpace==MemorySpace::GPU)
       {
+        if constexpr(std::is_arithmetic_v<std::remove_all_extents_t<T>> and sizeof(T)<=128)
+          {
+            const auto source=buffer.getReadable();
+            const FieldReader<T,std::remove_cvref_t<decltype(source)>> reader{source};
+            using Reader=std::remove_cvref_t<decltype(reader)>;
+            static const int maxThreads=[]()
+            {
+              cudaFuncAttributes first{},last{};
+              DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&first,reduceBlocks<T,Reader,Op>),"Reduction partial attributes");
+              DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&last,reduceBlocks<T,PartialReader<T>,Op>),"Reduction final attributes");
+              int device=0;
+              cudaDeviceProp properties{};
+              DECRYPT_CUDA_ERROR(cudaGetDevice(&device),"Reduction device");
+              DECRYPT_CUDA_ERROR(cudaGetDeviceProperties(&properties,device),"Reduction device properties");
+              const size_t sharedAvailable=properties.sharedMemPerBlock-std::max(first.sharedSizeBytes,last.sharedSizeBytes);
+              const int limit=std::min({first.maxThreadsPerBlock,last.maxThreadsPerBlock,
+                                        static_cast<int>(sharedAvailable/sizeof(Value<T>))});
+              if(limit<64)
+                CRASH("Insufficient resources for local reduction tuning");
+              
+              return limit;
+            }();
+            
+            // The smallest candidate (32 threads) needs the most partials
+            // Reserve that capacity once; each candidate overwrites its own partials and final output
+            const int64_t nPartials=static_cast<int64_t>(nslices)*blocksPerSlice(perSlice,32);
+            if(nPartials>std::numeric_limits<int>::max() or
+               nPartials+nslices>std::numeric_limits<Size>::max()/sizeof(Value<T>))
+              CRASH("Local reduction temporary or launch dimensions overflow");
+            
+            auto* manager=memoryManager<MemorySpace::GPU>();
+            auto* partials=manager->template provide<Value<T>>(nPartials+nslices);
+            auto* compact=partials+nPartials;
+            const auto launch=[&](const int threads)
+            {
+                  const int blocks=blocksPerSlice(perSlice,threads);
+                  
+                  // Dynamic shared memory scales with this candidate, without a separate kernel specialization
+                  const size_t sharedBytes=threads*sizeof(Value<T>);
+                  reduceBlocks<T><<<static_cast<unsigned>(static_cast<int64_t>(nslices)*blocks),threads,sharedBytes>>>
+                    (reader,perSlice,blocks,partials,op);
+                  DECRYPT_CUDA_ERROR(cudaGetLastError(),"Local reduction v2 partial kernel");
+                  
+                  // The compact reader merges only this candidate's initialized partial entries
+                  reduceBlocks<T><<<nslices,threads,sharedBytes>>>(PartialReader<T>{partials},blocks,1,compact,op);
+                  DECRYPT_CUDA_ERROR(cudaGetLastError(),"Local reduction v2 final kernel");
+                };
+                const auto measuredLaunch=[&](const int threads)
+                {
+                  launch(threads);
+                  
+                  // Synchronize once after both launches so tuning measures completed device work
+                  DECRYPT_CUDA_ERROR(cudaDeviceSynchronize(),"Local reduction v2 tuning");
+                };
+                const int id=tuningKernelId<Reader,Op>(nslices);
+                const int threads=tuneBlockSize(id,perSlice,maxThreads,measuredLaunch);
+                std::vector<Value<T>> host(nslices);
+                const double begin=take_time();
+                launch(threads);
+                DECRYPT_CUDA_ERROR(cudaMemcpy(host.data(),compact,nslices*sizeof(Value<T>),cudaMemcpyDeviceToHost),
+                                   "Local reduction v2 result transfer");
+                // The blocking result transfer completes both kernels without another synchronization
+                const double elapsed=take_time()-begin;
+                auto& stat=kernelInfoLaunchParsStats[id].launchParsStatList[perSlice];
+                stat.totalTime+=elapsed;
+                stat.nInvoke++;
+                for(int slice=0;slice<nslices;slice++)
+                  assign(result[slice],host[slice].data);
+                manager->release(partials);
+              }
+            else
+              fallback(result,buffer,n,nslices,op);
+          }
+        else
+#endif
+          {
+        const int blocks=static_cast<int>(std::min<int64_t>((perSlice-1)/(blockSize*8)+1,maxBlocksPerSlice));
+        const int64_t nPartials=static_cast<int64_t>(nslices)*blocks;
         const auto source=buffer.getReadable();
         const FieldReader<T,std::remove_cvref_t<decltype(source)>> reader{source};
-        using Reader=std::remove_cvref_t<decltype(reader)>;
-        static const int maxThreads=[]()
-        {
-          cudaFuncAttributes first{},last{};
-          DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&first,reduceBlocks<T,Reader,Op>),"Reduction partial attributes");
-          DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&last,reduceBlocks<T,PartialReader<T>,Op>),"Reduction final attributes");
-          int device=0;
-          cudaDeviceProp properties{};
-          DECRYPT_CUDA_ERROR(cudaGetDevice(&device),"Reduction device");
-          DECRYPT_CUDA_ERROR(cudaGetDeviceProperties(&properties,device),"Reduction device properties");
-          const size_t sharedAvailable=properties.sharedMemPerBlock-std::max(first.sharedSizeBytes,last.sharedSizeBytes);
-          const int limit=std::min({first.maxThreadsPerBlock,last.maxThreadsPerBlock,
-                                    static_cast<int>(sharedAvailable/sizeof(Value<T>))});
-          if(limit<64)
-            CRASH("Insufficient resources for local reduction tuning");
-          
-          return limit;
-        }();
-        
-        // The smallest candidate (32 threads) needs the most partials
-        // Reserve that capacity once; each candidate overwrites its own partials and final output
-        const int64_t nPartials=static_cast<int64_t>(nslices)*blocksPerSlice(perSlice,32);
-        if(nPartials>std::numeric_limits<int>::max() or
-           nPartials+nslices>std::numeric_limits<Size>::max()/sizeof(Value<T>))
-          CRASH("Local reduction temporary or launch dimensions overflow");
-        
-        auto* manager=memoryManager<MemorySpace::GPU>();
-        auto* partials=manager->template provide<Value<T>>(nPartials+nslices);
-        auto* compact=partials+nPartials;
-        const auto launch=[&](const int threads)
-        {
-          const int blocks=blocksPerSlice(perSlice,threads);
-          
-          // Dynamic shared memory scales with this candidate, without a separate kernel specialization
-          const size_t sharedBytes=threads*sizeof(Value<T>);
-          reduceBlocks<T><<<static_cast<unsigned>(static_cast<int64_t>(nslices)*blocks),threads,sharedBytes>>>
-            (reader,perSlice,blocks,partials,op);
-          DECRYPT_CUDA_ERROR(cudaGetLastError(),"Local reduction v2 partial kernel");
-          
-          // The compact reader merges only this candidate's initialized partial entries
-          reduceBlocks<T><<<nslices,threads,sharedBytes>>>(PartialReader<T>{partials},blocks,1,compact,op);
-          DECRYPT_CUDA_ERROR(cudaGetLastError(),"Local reduction v2 final kernel");
-        };
-        const auto measuredLaunch=[&](const int threads)
-        {
-          launch(threads);
-          
-          // Synchronize once after both launches so tuning measures completed device work
-          DECRYPT_CUDA_ERROR(cudaDeviceSynchronize(),"Local reduction v2 tuning");
-        };
-        const int threads=tuneBlockSize(tuningKernelId<Reader,Op>(nslices),perSlice,maxThreads,measuredLaunch);
-        launch(threads);
-        std::vector<Value<T>> host(nslices);
-        DECRYPT_CUDA_ERROR(cudaMemcpy(host.data(),compact,nslices*sizeof(Value<T>),cudaMemcpyDeviceToHost),
-                           "Local reduction v2 result transfer");
-        for(int slice=0;slice<nslices;slice++)
-          assign(result[slice],host[slice].data);
-        manager->release(partials);
-      }
-    else
-      fallback(result,buffer,n,nslices,op);
-#else
-    const int blocks=static_cast<int>(std::min<int64_t>((perSlice-1)/(blockSize*8)+1,maxBlocksPerSlice));
-    const int64_t nPartials=static_cast<int64_t>(nslices)*blocks;
-    const auto source=buffer.getReadable();
-    const FieldReader<T,std::remove_cvref_t<decltype(source)>> reader{source};
-    std::vector<Value<T>> partials(nPartials);
+        std::vector<Value<T>> partials(nPartials);
 #ifdef HAVE_OPENMP
 #pragma omp parallel for if(nPartials>1)
 #endif
-    for(int64_t partial=0;partial<nPartials;partial++)
-      {
-        const int64_t slice=partial/blocks;
-        const int block=partial%blocks;
-        const int64_t chunk=perSlice/blocks;
-        const int64_t remainder=perSlice%blocks;
-        const int64_t begin=block*chunk+std::min<int64_t>(block,remainder);
-        const int64_t end=begin+chunk+(block<remainder);
-        auto value=reader(slice*perSlice+begin);
-        for(int64_t site=begin+1;site<end;site++)
+        for(int64_t partial=0;partial<nPartials;partial++)
           {
-            const auto next=reader(slice*perSlice+site);
-            op(value.data,next.data);
+            const int64_t slice=partial/blocks;
+            const int block=partial%blocks;
+            const int64_t chunk=perSlice/blocks;
+            const int64_t remainder=perSlice%blocks;
+            const int64_t begin=block*chunk+std::min<int64_t>(block,remainder);
+            const int64_t end=begin+chunk+(block<remainder);
+            auto value=reader(slice*perSlice+begin);
+            for(int64_t site=begin+1;site<end;site++)
+              {
+                const auto next=reader(slice*perSlice+site);
+                op(value.data,next.data);
+              }
+            partials[partial]=value;
           }
-        partials[partial]=value;
+        for(int slice=0;slice<nslices;slice++)
+          {
+            auto value=partials[static_cast<int64_t>(slice)*blocks];
+            for(int block=1;block<blocks;block++)
+              op(value.data,partials[static_cast<int64_t>(slice)*blocks+block].data);
+            assign(result[slice],value.data);
+          }
       }
-    for(int slice=0;slice<nslices;slice++)
-      {
-        auto value=partials[static_cast<int64_t>(slice)*blocks];
-        for(int block=1;block<blocks;block++)
-          op(value.data,partials[static_cast<int64_t>(slice)*blocks+block].data);
-        assign(result[slice],value.data);
-      }
-#endif
   }
   
   /// Select the fast arithmetic path without imposing new type requirements on v1 callers

@@ -353,7 +353,7 @@ namespace nissa
 		buf[site]=r;
 	      });
 	  
-	  buf.reduce(res);
+	  buf.reduceNoPreserve(res);
 	  
 // #ifdef USE_CUDA
 // 	}
@@ -869,42 +869,7 @@ namespace nissa
 			  const F& f=GlbReduceSumFunctor(),
 			  const MPI_Op& mpiOp=MPI_Op_sum_for_type<T>())
     {
-      Field& self=*this;
-      
-      int64_t n=
-	this->nSites();
-      
-      // const double init_time=take_time();
-      while(n>1)
-	{
-	  const int64_t stride=(n+1)/2;
-	  const int64_t nReductions=n/2;
-	  
-	  PAR(0,nReductions,
-	      CAPTURE(stride,
-		      TO_WRITE(self),
-		      f),
-		      ireduction,
-	      {
-		const int64_t first=ireduction;
-		const int64_t second=first+stride;
-		
-		UNROLL_FOR(iDeg,0,nInternalDegs)
-		  f(self(first,iDeg),self(second,iDeg));
-	      });
-	  n=stride;
-	};
-      
-      UNROLL_FOR(iDeg,0,nInternalDegs)
-#if defined(USE_CUDA)
- 	if constexpr(memorySpace==MemorySpace::GPU)
-	  cudaMemcpy((Fund*)&out+iDeg,
-		     self.template getPtrTo<MemorySpace::GPU>(0,iDeg),
-		     sizeof(Fund),
-		     cudaMemcpyDeviceToHost);
-	else
-#endif
-	  ((Fund*)&out)[iDeg]=self(0,iDeg);
+      locReduce(&out,*this,this->nSites(),1,ComponentwiseReduction<T,F>{f});
       
       MPI_Allreduce(MPI_IN_PLACE,&out,nInternalDegs,MPI_Datatype_of<Fund>(),mpiOp,MPI_COMM_WORLD);
     }
@@ -917,7 +882,12 @@ namespace nissa
     {
       /// Copy to a temporary to avoid destroying the field
       Field tmp("tmp");
-      tmp=*this;
+      PAR_ON_MEMORY_SPACE(memorySpace,0,this->nSites(),
+                          CAPTURE(TO_WRITE(tmp),self=this->getReadable()),site,
+      {
+        UNROLL_FOR(component,0,nInternalDegs)
+          tmp(site,component)=self(site,component);
+      });
       
       tmp.reduceNoPreserve(out,f,mpiOp);
     }

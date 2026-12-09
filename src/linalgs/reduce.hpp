@@ -92,7 +92,7 @@ namespace nissa
     ///Pairwise reduction
     template <typename F1,
 	      typename F2>
-    CUDA_DEVICE INLINE_FUNCTION
+    CUDA_HOST_AND_DEVICE INLINE_FUNCTION
     void operator()(F1&& res,
 		    const F2& acc) const
     {
@@ -110,7 +110,7 @@ namespace nissa
     ///Pairwise reduction
     template <typename F1,
 	      typename F2>
-    CUDA_DEVICE INLINE_FUNCTION
+    CUDA_HOST_AND_DEVICE INLINE_FUNCTION
     void operator()(F1&& res,
 		    const F2& acc) const
     {

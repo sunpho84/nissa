@@ -10,6 +10,7 @@
 #endif
 
 #include <base/debug.hpp>
+#include <base/memory_manager.hpp>
 
 #include <metaprogramming/demangle.hpp>
 
@@ -340,6 +341,23 @@ namespace nissa
 						CAPTURE(CAPTURES),	\
 						INDEX,			\
 						ARGS))
+
+/// Execute one loop body on the memory space containing its data
+#ifdef USE_CUDA
+#define PAR_ON_MEMORY_SPACE(MEMORY_SPACE, MIN, MAX, CAPTURES, INDEX, ARGS...) \
+  MACRO_GUARD(                                                            \
+    if constexpr((MEMORY_SPACE)==nissa::MemorySpace::CPU)                  \
+      {                                                                  \
+        HOST_PARALLEL_LOOP(MIN,MAX,CAPTURE(CAPTURES),INDEX,ARGS);          \
+      }                                                                  \
+    else                                                                 \
+      {                                                                  \
+        DEVICE_PARALLEL_LOOP(MIN,MAX,CAPTURE(CAPTURES),INDEX,ARGS);        \
+      })
+#else
+#define PAR_ON_MEMORY_SPACE(MEMORY_SPACE, MIN, MAX, CAPTURES, INDEX, ARGS...) \
+  HOST_PARALLEL_LOOP(MIN,MAX,CAPTURE(CAPTURES),INDEX,ARGS)
+#endif
 
 #if THREADS_TYPE == CUDA_THREADS
 
