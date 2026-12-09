@@ -10,6 +10,8 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/debug.hpp"
 #include "io/input.hpp"
@@ -32,9 +34,7 @@ namespace nissa
   /// List of actions to be carried out at benchmark end
   inline BenchmarkActions benchmarkEndActions;
   
-  /// States whether needs to backup before doing the benchmark
-  ///
-  // Needed to bypass nested backup
+  /// Suppress hook ownership and execution during backup/restore or independent field copies
   inline bool doNotBackupDuringBenchmark;
   
   /// Stores the info of a kernel
@@ -96,7 +96,7 @@ namespace nissa
 
     CRASH("Unknown tuning stop reason");
   }
-  
+
   /// Info, statistics and parameters to launch a kernel
   struct KernelInfoLaunchParsStat
   {
@@ -116,6 +116,40 @@ namespace nissa
   
   /// Stores the info, statistics and parameters to launch a kernel
   inline std::vector<KernelInfoLaunchParsStat> kernelInfoLaunchParsStats;
+  
+  /// Reuse persisted workload identities, regardless of registration order
+  inline int registerTunedWorkload(const std::string& name)
+  {
+    size_t id=0;
+    while(id<kernelInfoLaunchParsStats.size() and kernelInfoLaunchParsStats[id].info.name!=name)
+      id++;
+    
+    if(id==kernelInfoLaunchParsStats.size())
+      kernelInfoLaunchParsStats.emplace_back(name);
+    
+    return static_cast<int>(id);
+  }
+  
+  /// Select whether tuning consumes the pending field backup and restoration hooks
+  enum struct TuningBackupPolicy
+  {
+    /// Preserve ordinary parallel-loop backup behavior
+    RegisteredHooks,
+    
+    /// Leave pending hooks untouched for read-only or independently restored workloads
+    None
+  };
+  
+  /// Default launch description for a single linear parallel loop
+  struct LinearLaunchGeometry
+  {
+    /// Describe the grid outside the measured interval
+    std::string operator()(const int64_t size,
+                           const int blockSize) const
+    {
+      return "grid="+std::to_string(size>0?1+(size-1)/blockSize:0);
+    }
+  };
   
   /// Overhead of the benchmark
   inline std::pair<double,double> benchOverhead;
@@ -232,8 +266,8 @@ namespace nissa
     input_global=back;
   }
   
-  /// Reference to the flag specifying whether we are inside a parallel for
-  extern int insideParallelFor;
+  /// Nesting depth of CUDA parallel loops, also reported by the workload tuner
+  inline int insideParallelFor;
   
   /// Read the tuning trace switch once, sharing its cached value across kernel types
   inline bool getTraceLaunch()
@@ -245,37 +279,32 @@ namespace nissa
   }
   
   /// Fetches the optimal block size in the archive, or tunes the kernel
-  template <typename F>
-  int getOptimalBlockSize(const int& kernelId,
-			  const int64_t& loopLength,
-			  const int& minBlockSize,
-			  const int& maxBlockSize,
-			  const F& launch)
+  template <typename F,
+            typename Geometry=LinearLaunchGeometry>
+  int getOptimalBlockSize(const int kernelId,
+                          const int64_t loopLength,
+                          const int minBlockSize,
+                          const int maxBlockSize,
+                          const F& launch,
+                          const TuningBackupPolicy backupPolicy=TuningBackupPolicy::RegisteredHooks,
+                          const Geometry& geometry=Geometry{})
   {
     /// Decide whether to print
     const bool print=
       (VERBOSITY_LV3
        and rank==0);
     
-    /// Fetch the info and the parameters of the kernel launches
-    auto& [info,launchParsStatList]=
-      kernelInfoLaunchParsStats[kernelId];
+    if(minBlockSize<=0 or (minBlockSize&(minBlockSize-1))!=0 or maxBlockSize<minBlockSize)
+      CRASH("Invalid tuning block-size range [%d;%d]",minBlockSize,maxBlockSize);
     
-    /// Retrieves the parameters to launch wih thte given loop size
     const auto re=
-      launchParsStatList.try_emplace(loopLength);
+      kernelInfoLaunchParsStats[kernelId].launchParsStatList.try_emplace(loopLength);
     
     /// Determine if tuned needs to be done or not
-    bool toBeTuned=
+    const bool toBeTuned=
       re.second;
     
-    /// Reference to the parameters for the launch
-    KernelSizeLaunchParsStat& launchParsStat=
-      re.first->second;
-    
-    /// Reference to the optimal block size
-    int& optimalBlockSize=
-      launchParsStat.optimalBlockSize;
+    int optimalBlockSize=re.first->second.optimalBlockSize;
     
     /// A reference block size
     const int defaultBlockSize=128;
@@ -288,6 +317,9 @@ namespace nissa
     
     if(toBeTuned)
       {
+        // Callbacks may register nested workloads and reallocate the registry
+        const std::string name=kernelInfoLaunchParsStats[kernelId].info.name;
+        
 	/// Detailed launch diagnostics are opt-in because flushing perturbs tuning execution
 	const bool traceLaunches=getTraceLaunch();
 	
@@ -299,9 +331,9 @@ namespace nissa
 	  {
 	    if(traceLaunches)
 	      {
-		MASTER_PRINTF("NISSA tuning rank=%d kernel=\"%s\" loop=%ld block=%d grid=%ld phase=%s iteration=%d state=begin\n",
-			      rank,info.name.c_str(),loopLength,blockSize,
-			      loopLength>0?1+(loopLength-1)/blockSize:0,phase,iteration);
+		MASTER_PRINTF("NISSA tuning rank=%d kernel=\"%s\" loop=%ld block=%d %s phase=%s iteration=%d state=begin\n",
+			      rank,name.c_str(),loopLength,blockSize,
+			      geometry(loopLength,blockSize).c_str(),phase,iteration);
 		fflush(stdout);
 	      }
 	    
@@ -311,9 +343,9 @@ namespace nissa
 	    
 	    if(traceLaunches)
 	      {
-		MASTER_PRINTF("NISSA tuning rank=%d kernel=\"%s\" loop=%ld block=%d grid=%ld phase=%s iteration=%d state=complete seconds=%.17g\n",
-			      rank,info.name.c_str(),loopLength,blockSize,
-			      loopLength>0?1+(loopLength-1)/blockSize:0,phase,iteration,elapsed);
+		MASTER_PRINTF("NISSA tuning rank=%d kernel=\"%s\" loop=%ld block=%d %s phase=%s iteration=%d state=complete seconds=%.17g\n",
+			      rank,name.c_str(),loopLength,blockSize,
+			      geometry(loopLength,blockSize).c_str(),phase,iteration,elapsed);
 		fflush(stdout);
 	      }
 	    
@@ -322,19 +354,22 @@ namespace nissa
 	
 	if(print)
 	  printf("Benchmarking kernel %s for loop size %ld, doNotBackupDuringBenchmark: %d, insideParallelFor: %d\n",
-		 info.name.c_str(),loopLength,doNotBackupDuringBenchmark,insideParallelFor);
+		 name.c_str(),loopLength,doNotBackupDuringBenchmark,insideParallelFor);
 	
-	/// Takes note of the action to carry out before benchmarking
-	std::vector<BenchmarkAction> benchmarkBeginActions(std::move(nissa::benchmarkBeginActions));
-	
-	/// Takes note of the action to carry out after benchmarking
-	std::vector<BenchmarkAction> benchmarkEndActions(std::move(nissa::benchmarkEndActions));
-	
-	if(not doNotBackupDuringBenchmark)
+	// Decide ownership once: a suppressed or read-only call leaves pending hooks untouched
+	const bool useBackupHooks=
+	  backupPolicy==TuningBackupPolicy::RegisteredHooks and not doNotBackupDuringBenchmark;
+	BenchmarkActions restoreHooks;
+	if(useBackupHooks)
 	  {
+	    const auto backupHooks=std::move(benchmarkBeginActions);
+	    restoreHooks=std::move(benchmarkEndActions);
+	    benchmarkBeginActions.clear();
+	    benchmarkEndActions.clear();
+	    
 	    doNotBackupDuringBenchmark=true;
-	    for(BenchmarkAction& b : benchmarkBeginActions)
-	      b();
+	    for(const BenchmarkAction& backup : backupHooks)
+	      backup();
 	    doNotBackupDuringBenchmark=false;
 	  }
 	
@@ -353,11 +388,8 @@ namespace nissa
 	/// Stop reason for the selected block size
 	TuningStopReason tuningStopReason=TuningStopReason::IterationLimit;
 	
-	if(maxBlockSize<=minBlockSize)
-	  CRASH("minbockSize %d cannot be equal or larger than maxBlockSize %d",minBlockSize,maxBlockSize);
-	
 	if(print)
-	  printf("starting test with block size of powers of two in the range [%d;%d)\n",minBlockSize,maxBlockSize);
+	  printf("starting test with block size of powers of two in the range [%d;%d]\n",minBlockSize,maxBlockSize);
 	for(int testBlockSize=minBlockSize;testBlockSize<=maxBlockSize;testBlockSize*=2)
 	  {
 	    // warmup
@@ -398,32 +430,66 @@ namespace nissa
 	      defaultBlockRunTime=runTime;
 	    
 	    VERBOSITY_LV1_MASTER_PRINTF("Benchmarked kernel %s, loop %ld, block size %d: mean %lg s from %zu launches (%.3g s total), status=%s\n",
-				  info.name.c_str(),loopLength,testBlockSize,runTime,timing.nEstimates,timing.sum,tuningStopReasonName(stopReason));
+				  name.c_str(),loopLength,testBlockSize,runTime,timing.nEstimates,timing.sum,tuningStopReasonName(stopReason));
 	  }
 	
-	if(not doNotBackupDuringBenchmark)
+	// Pair restoration with the ownership decision made before the trials
+	if(useBackupHooks)
 	  {
 	    doNotBackupDuringBenchmark=true;
-	    for(BenchmarkAction& e : benchmarkEndActions)
-	      e();
+	    for(const BenchmarkAction& restore : restoreHooks)
+	      restore();
 	    doNotBackupDuringBenchmark=false;
 	  }
 	
 	if(defaultBlockRunTime>0.0)
 	  VERBOSITY_LV1_MASTER_PRINTF("Tuned kernel %s for loop length %ld, optimal block size: %d, minimal time: %lg s, status=%s, time with default block size (%d) would have been %lg s, saved time: %lg %c\n",
-				      info.name.c_str(),loopLength,optimalBlockSize,minRunTime,tuningStopReasonName(tuningStopReason),defaultBlockSize,defaultBlockRunTime,(1-minRunTime/defaultBlockRunTime)*100,'%');
+				      name.c_str(),loopLength,optimalBlockSize,minRunTime,tuningStopReasonName(tuningStopReason),defaultBlockSize,defaultBlockRunTime,(1-minRunTime/defaultBlockRunTime)*100,'%');
 	else
 	  VERBOSITY_LV1_MASTER_PRINTF("Tuned kernel %s for loop length %ld, optimal block size: %d, minimal time: %lg s, status=%s\n",
-				      info.name.c_str(),loopLength,optimalBlockSize,minRunTime,tuningStopReasonName(tuningStopReason));
+				      name.c_str(),loopLength,optimalBlockSize,minRunTime,tuningStopReasonName(tuningStopReason));
 	
+	kernelInfoLaunchParsStats[kernelId].launchParsStatList[loopLength].optimalBlockSize=optimalBlockSize;
 	storeTunedKernelsInfo();
       }
     else
       if(print)
 	printf("Retrieved optimalBlockSize %d, nInvoke: %ld\n",
-	       optimalBlockSize,launchParsStat.nInvoke);
+	       optimalBlockSize,kernelInfoLaunchParsStats[kernelId].launchParsStatList[loopLength].nInvoke);
     
     return optimalBlockSize;
+  }
+  
+  /// Tune and execute any synchronous workload, counting only its production invocation
+  /// Benchmark and production callbacks may differ, for example by a blocking result transfer
+  /// Callers own allocations and completion; geometry describes their launches only for tracing
+  template <typename Benchmark,
+            typename Production,
+            typename Geometry=LinearLaunchGeometry>
+  void runTunedWorkload(const int id,
+                        const int64_t size,
+                        const int minBlockSize,
+                        const int maxBlockSize,
+                        const Benchmark& benchmark,
+                        const Production& production,
+                        const TuningBackupPolicy backupPolicy=TuningBackupPolicy::RegisteredHooks,
+                        const Geometry& geometry=Geometry{})
+  {
+    const int blockSize=
+      getOptimalBlockSize(id,size,minBlockSize,maxBlockSize,benchmark,backupPolicy,geometry);
+    
+    if(blockSize<minBlockSize or blockSize>maxBlockSize or (blockSize&(blockSize-1))!=0)
+      CRASH("Invalid cached block size %d (allowed [%d;%d])",blockSize,minBlockSize,maxBlockSize);
+    
+    VERBOSITY_LV3_MASTER_PRINTF("Launching workload %s with optimal blocksize %d\n",
+                                kernelInfoLaunchParsStats[id].info.name.c_str(),blockSize);
+    const double begin=take_time();
+    production(blockSize);
+    const double elapsed=take_time()-begin;
+    auto& stat=kernelInfoLaunchParsStats[id].launchParsStatList[size];
+    stat.totalTime+=elapsed;
+    stat.nInvoke++;
+    VERBOSITY_LV3_MASTER_PRINTF(" finished in %lg s\n",elapsed);
   }
 }
 

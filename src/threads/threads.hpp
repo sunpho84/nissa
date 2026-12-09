@@ -112,47 +112,9 @@ namespace nissa
 		       const IMax max,
 		       F f) // Needs to take by value
   {
-    /// Decide whether to print
-    const bool print=
-      (VERBOSITY_LV3
-       and rank==0);
-    
-    /// Register the kernel and gets the id
-    static const size_t id=
-      [print,
-       line,
-       file,
-       func]()
-      {
-	/// Name of the kernel
-	const std::string name=
-	  func+
-	  (std::string)":"+
-	  file+
-	  (std::string)":"+
-	  std::to_string(line);
-	
-	bool kernelIsFound=false;
-	
-	size_t id=0;
-	while(id<kernelInfoLaunchParsStats.size() and not kernelIsFound)
-	  if(kernelInfoLaunchParsStats[id].info.name==name)
-	    kernelIsFound=true;
-	  else
-	    id++;
-	
-	if(not kernelIsFound)
-	  {
-	    kernelInfoLaunchParsStats.emplace_back(name);
-	    if(print)
-	      printf("Kernel %s not found, stored into id %zu/%zu\n",name.c_str(),id,kernelInfoLaunchParsStats.size());
-	  }
-	else
-	  if(print)
-	    printf("Found kernel %s, id: %zu\n",name.c_str(),id);
-	
-	return id;
-      }();
+    /// Keep the ordinary loop identity compatible with the tuning archive
+    static const int id=
+      registerTunedWorkload(std::string(func)+":"+file+":"+std::to_string(line));
     
     /// Type for the index of the loop
     using I=
@@ -235,40 +197,9 @@ namespace nissa
 	    CRASH("kernel %s file %s line %d has max threads per block=%d, result of quering cuda for error: %s",func,file,line,nMaxThreads,err);
 	  }
 	
-	const int optimalBlockSize=
-	  getOptimalBlockSize(id,loopLength,1,nMaxThreads,launch);
-	
-	if(optimalBlockSize<=0 or optimalBlockSize>nMaxThreads)
-	  CRASH("Optimal number of threads %d is outside the allowed interval [0:%d]",optimalBlockSize,nMaxThreads);
-	
-	if(print)
-	  printf("at line %d of file %s launching kernel on loop [%d,%d) using blocks of size %d\n",
-		 line,file,(int)min,(int)max,optimalBlockSize);
-	
-	/// Take intiial time
-	const double initTime=
-	  take_time();
-	
-	VERBOSITY_LV3_MASTER_PRINTF("Launching with optimal blocksize %d\n",optimalBlockSize);
-	launch(optimalBlockSize);
-	
-	/// Compute runtime
-	const double runTime=
-	  take_time()-initTime;
-	
-	KernelSizeLaunchParsStat& launchParsStat=
-	  kernelInfoLaunchParsStats[id].launchParsStatList[loopLength];
-	launchParsStat.totalTime+=runTime;
-	launchParsStat.nInvoke++;
-	
-	VERBOSITY_LV3_MASTER_PRINTF(" finished in %lg s\n",runTime);
+	runTunedWorkload(id,loopLength,1,nMaxThreads,launch,launch);
       }
   }
-  
-  /// Take notes of whether we are inside a parallel for
-  ///
-  /// Needed to take care of the reference
-  inline int insideParallelFor;
 }
 
 # define CUDA_PARALLEL_LOOP(ARGS...)					\
