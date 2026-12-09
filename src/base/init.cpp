@@ -227,6 +227,7 @@ namespace nissa
     use_eo_geom=NISSA_DEFAULT_USE_EO_GEOM;
     warn_if_not_disallocated=NISSA_DEFAULT_WARN_IF_NOT_DISALLOCATED;
     use_async_communications=NISSA_DEFAULT_USE_ASYNC_COMMUNICATIONS;
+    local_reduction_version=defaultLocalReductionVersion;
     for(int mu=0;mu<NDIM;mu++) fix_nranks[mu]=0;
     
 #ifdef USE_DDALPHAAMG

@@ -1,10 +1,6 @@
 #ifndef _LOCAL_REDUCTION_HPP
 #define _LOCAL_REDUCTION_HPP
 
-#include <charconv>
-#include <cstdlib>
-#include <string_view>
-
 #include "localReductionV1.hpp"
 #include "localReductionV2.hpp"
 
@@ -13,23 +9,19 @@ namespace nissa
   /// Local algorithm only; the global MPI collective is shared by both versions
   enum class LocalReductionVersion{V1=1,V2=2};
   
-  /// Runtime selector, allowing comparison with the same executable and input
-  inline constexpr char localReductionVersionEnvironment[]="NISSA_LOCAL_REDUCTION_VERSION";
+  /// Default local reduction algorithm
+  inline constexpr int defaultLocalReductionVersion=1;
   
-  /// Read once per process, keeping the original implementation as the default
+  /// Local algorithm selected through nissa_config
+  inline int local_reduction_version=defaultLocalReductionVersion;
+  
+  /// Return the configured local reduction algorithm
   inline LocalReductionVersion localReductionVersion()
   {
-    static const auto version=[]()
-    {
-      int selected=1;
-      getExternalPar(selected,localReductionVersionEnvironment,"Version for local reduction, 1 (default) or 2");
-      if(selected!=1 and selected!=2)
-	CRASH("%s must be 1 or 2",localReductionVersionEnvironment);
-      
-      return static_cast<LocalReductionVersion>(selected);
-    }();
+    if(local_reduction_version!=1 and local_reduction_version!=2)
+      CRASH("local_reduction_version must be 1 or 2 (received %d)",local_reduction_version);
     
-    return version;
+    return static_cast<LocalReductionVersion>(local_reduction_version);
   }
   
   /// Reduce equal nonempty slices using the selected associative, commutative operation

@@ -1661,7 +1661,7 @@ void print_stat(const char* what,
   const double tot_time=take_time()-init_time;
   
   if(n)
-    {  
+    {
       MASTER_PRINTF("time to %s %d times: %lg s (%2.2g %c tot), %lg per iter",what,n,time,time*100/tot_time,'%',time/std::max(n,1));
       if(flops)
 	MASTER_PRINTF(", %lg MFlop/s\n",flops*1e-6*n/(time?time:1));

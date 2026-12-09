@@ -16,6 +16,7 @@
 
 #include "base/bench.hpp"
 #include "base/debug.hpp"
+#include "base/memory_manager.hpp"
 #ifdef USE_TMLQCD
  #include "base/tmLQCD_bridge.hpp"
 #endif
@@ -32,6 +33,7 @@
 #include "geometry/geometry_eo.hpp"
 #include "geometry/geometry_lx.hpp"
 #include "io/ILDG_File.hpp"
+#include "linalgs/localReduction.hpp"
 #include "new_types/high_prec.hpp"
 #include "new_types/su3.hpp"
 #include "routines/ios.hpp"
@@ -454,6 +456,9 @@ namespace nissa
   {
     char path[1024]="nissa_config";
     
+    // Memory managers start with caching enabled
+    int useMemoryCache=1;
+    
     std::vector<triple_tag> tags;
     tags.push_back(triple_tag("ignore_unknown_parameters",      ignoreUnknownParameters));
     tags.push_back(triple_tag("prepend_time",                   prepend_time));
@@ -464,6 +469,8 @@ namespace nissa
     tags.push_back(triple_tag("inversion_residue_threshold_odg",inversion_residue_threshold_odg));
     tags.push_back(triple_tag("use_eo_geom",                    use_eo_geom));
     tags.push_back(triple_tag("use_async_communications",       use_async_communications));
+    tags.push_back(triple_tag("local_reduction_version",        local_reduction_version));
+    tags.push_back(triple_tag("use_memory_cache",               useMemoryCache));
     tags.push_back(triple_tag("warn_if_not_disallocated",       warn_if_not_disallocated));
     tags.push_back(triple_tag("set_t_nranks",                   fix_nranks[0]));
     tags.push_back(triple_tag("set_x_nranks",                   fix_nranks[1]));
@@ -540,6 +547,23 @@ namespace nissa
 	close_input();
       }
     else MASTER_PRINTF("No 'nissa_config' file present, using standard configuration\n");
+    
+    localReductionVersion();
+    
+    if(useMemoryCache!=0 and useMemoryCache!=1)
+      CRASH("use_memory_cache must be 0 or 1 (received %d)",useMemoryCache);
+    
+    for(MemoryManager* manager : {cpuMemoryManager
+#ifdef USE_CUDA
+                                 ,gpuMemoryManager
+#endif
+                                })
+      {
+        if(useMemoryCache)
+          manager->enableCache();
+        else
+          manager->disableCache();
+      }
     
     VERBOSITY_LV1_MASTER_PRINTF("Configuration:\n");
     for(size_t itag=0;itag<tags.size();itag++)
