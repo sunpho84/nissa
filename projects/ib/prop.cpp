@@ -547,97 +547,101 @@ namespace nissa
 		TO_WRITE(l)),
 	imom,
 	{
-	  /// On GPU we need to use specific implementation of complex to support complex trigonometry
-	  using Compl=
+	  // Exclude photon zero modes before evaluating the on-shell lepton pole
+	  if(photon.isNonZeroMode(imom))
+	    {
+	      /// On GPU we need to use specific implementation of complex to support complex trigonometry
+	      using Compl=
 #ifdef USE_CUDA
-	    cuda::std::complex<double>
+		cuda::std::complex<double>
 #else
-	    std::complex<double>
+		std::complex<double>
 #endif
-	    ;
-	  
-	  /// Photon momentum k is indexed by imom
-	  /// External lepton has imaginary momentum l=({0.0,I*MPole},0,0,0)
-	  /// Momentum entering the propagtor: p=l-k
-	  const Compl l0{0.0,poleMass};
-	  MyArray<Compl,NDIRAC> p;
-	  for(int mu=0;mu<NDIM;mu++)
-	    p[mu]=Compl{-2.0*glbCoordOfLoclx[imom][mu]*M_PI/glbSize[mu],0.0};
-	  p[0]+=l0;
-	  
-	  Compl p2tilde{};
-	  Compl p2hat{};
-	  Compl ptilde[4];
-	  for(int mu=0;mu<NDIM;mu++)
-	    {
-	      const Compl phat=2.0*sin(p[mu]/2.0);
-	      ptilde[mu]=sin(p[mu]);
-	      p2tilde+=ptilde[mu]*ptilde[mu];
-	      p2hat+=phat*phat;
-	    }
-	  
-	  const Compl Ap=p2hat/2.0;
-	  
-	  /// Propagator denominator
-	  const Compl den=bareMass*bareMass+Ap*Ap+p2tilde;
-	  
-	  /// Holds the sum over the two r
-	  std::array<spinspin,NDIM> rSum{};
-	  for(int iR=0;iR<2;iR++)
-	    {
-	      /// Lepton propagator
-	      spinspin prop;
+		;
 	      
-	      /// Part of the propagator proportional to identity
-	      const Compl c0=bareMass/den;
-	      spinspin_put_to_diag_complex(prop,*(complex*)&c0);
+	      /// Photon momentum k is indexed by imom
+	      /// External lepton has imaginary momentum l=({0.0,I*MPole},0,0,0)
+	      /// Momentum entering the propagtor: p=l-k
+	      const Compl l0{0.0,poleMass};
+	      MyArray<Compl,NDIRAC> p;
+	      for(int mu=0;mu<NDIM;mu++)
+		p[mu]=Compl{-2.0*glbCoordOfLoclx[imom][mu]*M_PI/glbSize[mu],0.0};
+	      p[0]+=l0;
+	      
+	      Compl p2tilde{};
+	      Compl p2hat{};
+	      Compl ptilde[4];
+	      for(int mu=0;mu<NDIM;mu++)
+		{
+		  const Compl phat=2.0*sin(p[mu]/2.0);
+		  ptilde[mu]=sin(p[mu]);
+		  p2tilde+=ptilde[mu]*ptilde[mu];
+		  p2hat+=phat*phat;
+		}
+	      
+	      const Compl Ap=p2hat/2.0;
+	      
+	      /// Propagator denominator
+	      const Compl den=bareMass*bareMass+Ap*Ap+p2tilde;
+	      
+	      /// Holds the sum over the two r
+	      std::array<spinspin,NDIM> rSum{};
+	      for(int iR=0;iR<2;iR++)
+		{
+		  /// Lepton propagator
+		  spinspin prop;
+		  
+		  /// Part of the propagator proportional to identity
+		  const Compl c0=bareMass/den;
+		  spinspin_put_to_diag_complex(prop,*(complex*)&c0);
+		  
+		  for(int mu=0;mu<NDIM;mu++)
+		    {
+		      /// Sum -I*ptilde*gamma_mu
+		      const Compl cmu=-Compl{0.0,1.0}*ptilde[mu]/den;
+		      spinspin_dirac_summ_the_prod_complex(prop,base_gamma[iGammaOfMu(mu)],*(complex*)&cmu);
+		    }
+		  
+		  /// Combine with -I*r*Ap*gamma_5
+		  const Compl c5=-Compl{0.0,1.0}*r[iR]*Ap/den;
+		  spinspin_dirac_summ_the_prod_complex(prop,base_gamma[5],*(complex*)&c5);
+		  
+		  /// Average of the momentum of the lepton before and after the interaction
+		  MyArray<Compl,NDIRAC> q;
+		  for(int mu=0;mu<NDIM;mu++)
+		    q[mu]=p[mu]/2.0;
+		  q[0]+=l0/2.0;
+		  
+		  for(int mu=0;mu<NDIM;mu++)
+		    {
+		      const Compl c=cos(q[mu]);
+		      const Compl rs=r[iR]*sin(q[mu]);
+		      
+		      /// Current vertex in dir mu: cos(q_\mu)*gamma_\mu+r*sin(q_\mu)*gamma_5
+		      spinspin V{};
+		      spinspin_dirac_summ_the_prod_complex(V,base_gamma[iGammaOfMu(mu)],*(complex*)&c);
+		      spinspin_dirac_summ_the_prod_complex(V,base_gamma[5],*(complex*)&rs);
+		      spinspin_prodassign_idouble(V,1.0);
+		      
+		      /// Multiply the propagator by the vector current, then include the matrix projecting on the r-valued lepton
+		      spinspin tmp;
+		      safe_spinspin_prod_spinspin(tmp,prop,V);
+		      spinspin_summ_the_spinspin_prod(rSum[mu],tmp,mMatrR[iR]);
+		    }
+		}
 	      
 	      for(int mu=0;mu<NDIM;mu++)
 		{
-		  /// Sum -I*ptilde*gamma_mu
-		  const Compl cmu=-Compl{0.0,1.0}*ptilde[mu]/den;
-		  spinspin_dirac_summ_the_prod_complex(prop,base_gamma[iGammaOfMu(mu)],*(complex*)&cmu);
+		  // Put the final lepton propagation, already averaged over r
+		  safe_spinspin_prod_spinspin(rSum[mu],rSum[mu],mMatr);
+		  complex_summ_the_prod_double(l[imom][mu],rSum[mu][alpha][beta],1/(2*bareMass)/2 /*factor of 2 implementing r-average*/);
 		}
 	      
-	      /// Combine with -I*r*Ap*gamma_5
-	      const Compl c5=-Compl{0.0,1.0}*r[iR]*Ap/den;
-	      spinspin_dirac_summ_the_prod_complex(prop,base_gamma[5],*(complex*)&c5);
-	      
-	      /// Average of the momentum of the lepton before and after the interaction
-	      MyArray<Compl,NDIRAC> q;
-	      for(int mu=0;mu<NDIM;mu++)
-		q[mu]=p[mu]/2.0;
-	      q[0]+=l0/2.0;
-	      
-	      for(int mu=0;mu<NDIM;mu++)
-		{
-		  const Compl c=cos(q[mu]);
-		  const Compl rs=r[iR]*sin(q[mu]);
-		  
-		  /// Current vertex in dir mu: cos(q_\mu)*gamma_\mu+r*sin(q_\mu)*gamma_5
-		  spinspin V{};
-		  spinspin_dirac_summ_the_prod_complex(V,base_gamma[iGammaOfMu(mu)],*(complex*)&c);
-		  spinspin_dirac_summ_the_prod_complex(V,base_gamma[5],*(complex*)&rs);
-		  spinspin_prodassign_idouble(V,1.0);
-		  
-		  /// Multiply the propagator by the vector current, then include the matrix projecting on the r-valued lepton
-		  spinspin tmp;
-		  safe_spinspin_prod_spinspin(tmp,prop,V);
-		  spinspin_summ_the_spinspin_prod(rSum[mu],tmp,mMatrR[iR]);
-		}
+	      /// Multiply by the photon propagator
+	      spin1prop prop;
+	      mom_space_tlSym_gauge_propagator_of_imom(prop,photon,imom);
+	      safe_spinspin_prod_spin(l[imom],prop,l[imom]);
 	    }
-	  
-	  for(int mu=0;mu<NDIM;mu++)
-	    {
-	      // Put the final lepton propagation, already averaged over r
-	      safe_spinspin_prod_spinspin(rSum[mu],rSum[mu],mMatr);
-	      complex_summ_the_prod_double(l[imom][mu],rSum[mu][alpha][beta],1/(2*bareMass)/2 /*factor of 2 implementing r-average*/);
-	    }
-	  
-	  /// Multiply by the photon propagator
-	  spin1prop prop;
-	  mom_space_tlSym_gauge_propagator_of_imom(prop,photon,imom);
-	  safe_spinspin_prod_spin(l[imom],prop,l[imom]);
 	});
     
     /// Take into account the source position: x must become x-x0.

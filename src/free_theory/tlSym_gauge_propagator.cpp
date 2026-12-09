@@ -19,26 +19,6 @@
 
 namespace nissa
 {
-  //if the momentum has to be removed return 0, otherwise return 1
-  //cancel the zero modes for all spatial when UNNO_ALEMANNA prescription asked
-  //or if PECIONA prescription and full zero mode
-  CUDA_HOST_AND_DEVICE bool isNonZeroMode(gauge_info gl,int imom)
-  {
-    bool res=false;
-    
-    switch(gl.zms)
-      {
-      case UNNO_ALEMANNA:
-	res=!(glbCoordOfLoclx[imom][1]==0&&glbCoordOfLoclx[imom][2]==0&&glbCoordOfLoclx[imom][3]==0);break;
-      case PECIONA:
-	res=!(glbCoordOfLoclx[imom][0]==0&&glbCoordOfLoclx[imom][1]==0&&glbCoordOfLoclx[imom][2]==0&&glbCoordOfLoclx[imom][3]==0);break;
-      case ONLY_100:
-	res=(glbCoordOfLoclx[imom][1]+glbCoordOfLoclx[imom][2]+glbCoordOfLoclx[imom][3]==1);break;
-      }
-    
-    return res;
-  }
-  
   /// Cancel the mode if it is zero according to the prescription
   template <typename A>
   CUDA_HOST_AND_DEVICE INLINE_FUNCTION
@@ -46,7 +26,7 @@ namespace nissa
 				     const gauge_info& gl,
 				     const int& imom)
   {
-    bool m=isNonZeroMode(gl,imom);
+    bool m=gl.isNonZeroMode(imom);
     
     for(int mu=0;mu<NDIM;mu++)
       for(int nu=0;nu<NDIM;nu++)
@@ -62,7 +42,7 @@ namespace nissa
 				      const gauge_info& gl,
 				      const int& imom)
   {
-    const bool m=isNonZeroMode(gl,imom);
+    const bool m=gl.isNonZeroMode(imom);
     
     //if(gl.zms!=ONLY_100 &&m==0) printf("cancelling zero mode %d\n",glblx_of_loclx[imom]);
     //if(gl.zms==ONLY_100 &&m==1) printf("leaving mode %d=(%d,%d,%d,%d)\n",glblx_of_loclx[imom],glb_coord_of_loclx[imom][0],glb_coord_of_loclx[imom][1],glb_coord_of_loclx[imom][2],glb_coord_of_loclx[imom][3]);
@@ -79,7 +59,7 @@ namespace nissa
 								     const gauge_info& gl,
 								     const int& imom)
   {
-    if(not isNonZeroMode(gl,imom))
+    if(not gl.isNonZeroMode(imom))
       {
 	memset(prop,0,sizeof(spin1prop));
 	return ;

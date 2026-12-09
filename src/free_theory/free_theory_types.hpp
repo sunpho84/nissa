@@ -72,6 +72,28 @@ namespace nissa
     
     Momentum bc;
     
+    /// Whether a momentum is retained by the photon zero-mode prescription
+    CUDA_HOST_AND_DEVICE bool isNonZeroMode(const int imom) const
+    {
+      const Coords& c=glbCoordOfLoclx[imom];
+      bool res=false;
+      
+      switch(zms)
+	{
+	case UNNO_ALEMANNA:
+	  res=not (c[1]==0 and c[2]==0 and c[3]==0);
+	  break;
+	case PECIONA:
+	  res=not (c[0]==0 and c[1]==0 and c[2]==0 and c[3]==0);
+	  break;
+	case ONLY_100:
+	  res=(c[1]+c[2]+c[3]==1);
+	  break;
+	}
+      
+      return res;
+    }
+    
     gauge_info()
     {
       zms=UNNO_ALEMANNA;

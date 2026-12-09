@@ -7,9 +7,6 @@
 
 namespace nissa
 {
-  bool zero_mode_subtraction_mask(const gauge_info& gl,
-				  const int& imom);
-  
   void compute_mom_space_tlSym_gauge_propagator(LxField<spin1prop>& prop,
 						const gauge_info& gl);
   
