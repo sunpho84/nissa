@@ -13,6 +13,7 @@
 
 namespace nissa
 {
+  /// Solve the even component with the requested full Dirac relative squared tolerance
   template <typename F>
   void inv_evn_stD_cg(EvnField<Color<F>>& sol,
 		      const std::optional<EvnField<Color<F>>>& guess,
@@ -26,8 +27,15 @@ namespace nissa
     EvnField<Color<F>> temp("temp",WITH_HALO);
     evn_apply_stD_dag(temp,conf,m,source);
     
+    // Let c=(D^dagger b)_even and A=(D^dagger D)_even,even
+    // Odd-site reconstruction gives (b-Dx)_even=(c-A*x_even)/m
+    // Convert the full relative squared tolerance to the reduced system's normalization
+    const double sourceNorm2=static_cast<double>(source.norm2());
+    const double reducedSourceNorm2=static_cast<double>(temp.norm2());
+    const double reducedResidue=residue*m*m*(sourceNorm2/reducedSourceNorm2);
+    
     //and invert the DD^+
-    inv_stD2ee_m2_cg(sol,guess,conf,m*m,niter,residue,temp);
+    inv_stD2ee_m2_cg(sol,guess,conf,m*m,niter,reducedResidue,temp);
   }
 }
 
