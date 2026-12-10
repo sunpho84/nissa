@@ -16,8 +16,11 @@ namespace nissa
 		  F&& f,
 		  const int& niter_max,
 		  const std::vector<double>& residue,
-		  const T& source)
+		  const T& source,
+		  const bool checkTrueResidue=true)
   {
+    using Fund=typename T::Fund;
+    
     ncgm_inv++;
     cgm_inv_over_time-=take_time();
     
@@ -47,7 +50,7 @@ namespace nissa
     p=source;
     r=source;
     const double source_norm2=
-      r.norm2();
+      r.template norm2<double>();
     
     //writes source norm
     VERBOSITY_LV2_MASTER_PRINTF(" Source norm: %lg\n",source_norm2);
@@ -113,7 +116,7 @@ namespace nissa
 	//     -pap=(p,s)=(p,Ap)
 	cgm_inv_over_time1-=take_time();
 	const double pap=
-	  p.realPartOfScalarProdWith(s);
+	  p.template realPartOfScalarProdWith<double>(s);
 	cgm_inv_over_time1+=take_time();
 	
 #ifdef CGM_DEBUG
@@ -153,7 +156,7 @@ namespace nissa
 		FOR_EACH_SITE_DEG_OF_FIELD(r,
 					   CAPTURE(sol=sol[ishift].getWritable(),
 						   psi=ps[ishift].getReadable(),
-						   beta=betas[ishift]),
+						   beta=static_cast<Fund>(betas[ishift])),
 					   i,iD,
 					   {
 					     sol(i,iD)-=beta*psi(i,iD);
@@ -168,16 +171,16 @@ namespace nissa
 	cgm_inv_over_time3-=take_time();
 	FOR_EACH_SITE_DEG_OF_FIELD(r,
 				   CAPTURE(TO_READ(s),
-					   betaa,
+					   beta=static_cast<Fund>(betaa),
 					   TO_WRITE(r)),
 				   i,iD,
 				   {
-				     r(i,iD)+=s(i,iD)*betaa;
+				     r(i,iD)+=s(i,iD)*beta;
 				   });
 	cgm_inv_over_time3+=take_time();
 	
 	cgm_inv_over_time4-=take_time();
-	rfrf=r.norm2();
+	rfrf=r.template norm2<double>();
 	cgm_inv_over_time4+=take_time();
 	
 #ifdef CGM_DEBUG
@@ -191,7 +194,7 @@ namespace nissa
 	cgm_inv_over_time5-=take_time();
 	FOR_EACH_SITE_DEG_OF_FIELD(r,
 				   CAPTURE(TO_READ(r),
-					   alpha,
+					   alpha=static_cast<Fund>(alpha),
 					   TO_WRITE(p)),
 				   i,iD,
 				   {
@@ -219,8 +222,8 @@ namespace nissa
 		FOR_EACH_SITE_DEG_OF_FIELD(r,
 					   CAPTURE(psi=ps[ishift].getWritable(),
 						   TO_READ(r),
-						   alpha=alphas[ishift],
-						   zfs=zfs[ishift]),
+						   alpha=static_cast<Fund>(alphas[ishift]),
+						   zfs=static_cast<Fund>(zfs[ishift])),
 					   i,iD,
 					   {
 					     psi(i,iD)=r(i,iD)*zfs+psi(i,iD)*alpha;
@@ -269,14 +272,14 @@ namespace nissa
     // if(use_async_communications)
     //   CRASH("reimplement");//CGM_FINISH_COMMUNICATING_BORDERS(p);
     
-    //print the final true residue
-    for(size_t iShift=0;iShift<nShift;iShift++)
+    // A mixed-precision caller can check the final residue with its original operator
+    for(size_t iShift=0;checkTrueResidue and iShift<nShift;iShift++)
       {
 	f(s,shifts[iShift],sol[iShift]);
 	
 	s-=source;
 	const double res=
-	  s.norm2();
+	  s.template norm2<double>();
 	
 	VERBOSITY_LV2_MASTER_PRINTF(" ishift %zu, rel residue true=%lg approx=%lg commanded=%lg\n",
 				    iShift,res/source_norm2,final_res[iShift],residue[iShift]);

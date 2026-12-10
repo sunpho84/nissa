@@ -22,6 +22,12 @@ namespace nissa
     int nmd_steps;
     int ngauge_substeps;
     
+    /// Interval between reversibility checkpoints, with zero disabling the diagnostic
+    int check_reversibility_each{100};
+    
+    /// Solve the staggered force systems in single precision with double-precision verification and cleanup
+    bool single_precision_force{false};
+    
     int def_id_sea_theory(){return 0;}
     int def_ntraj_tot(){return 100;}
     int def_skip_mtest_ntraj(){return 30;}
@@ -47,6 +53,8 @@ namespace nissa
 	  if(full||traj_length!=def_traj_length()) os<<" TrajLength\t=\t"<<traj_length<<"\n";
 	  if(full||pf_action_residue!=def_pf_action_residue()) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
 	  if(full||md_residue!=def_md_residue()) os<<" MdResidue\t=\t"<<md_residue<<"\n";
+	  if(full or check_reversibility_each) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
+	  if(full or single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
 	  if(full||nmd_steps!=def_nmd_steps()) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
 	  if(full||ngauge_substeps!=def_ngauge_substeps()) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
 	  if(full||npseudo_fs.size())
@@ -70,6 +78,8 @@ namespace nissa
 	traj_length!=def_traj_length()||
 	pf_action_residue!=def_pf_action_residue()||
 	md_residue!=def_md_residue()||
+	check_reversibility_each||
+	single_precision_force||
 	nmd_steps!=def_nmd_steps()||
 	ngauge_substeps!=def_ngauge_substeps();
     }
@@ -260,12 +270,21 @@ namespace nissa
     }
   };
   
+  /// Evolve one RHMC proposal and optionally save its MD state for reversibility replay
   double multipseudo_rhmc_step(EoField<quad_su3>& out_conf,
 			       const EoField<quad_su3>& in_conf,
 			       theory_pars_t &theory_pars,
 			       hmc_evol_pars_t &simul_pars,
 			       std::vector<rat_approx_t> &rat_appr,
-			       const int itraj);
+			       const int itraj,
+			       const std::string& checkpointPath={});
+
+  /// Load and reverse a saved MD trajectory, reporting field and Hamiltonian differences
+  void replay_md_reversibility(EoField<quad_su3>& initialConf,
+			       EoField<quad_su3>& endpointConf,
+			       theory_pars_t& theory,
+			       const hmc_evol_pars_t& settings,
+			       const std::string& path);
 }
 
 #endif

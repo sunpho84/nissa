@@ -1,6 +1,7 @@
 ###################################### inverters #################################
 
 __top_builddir__lib_libnissa_a_SOURCES+= \
+	%D%/staggered/cgm_invert_stD2ee_m2_portable.cpp \
 	%D%/twisted_mass/cg_invert_tmD_eoprec.cpp \
 	%D%/twisted_mass/cg_invert_tmQ2.cpp \
 	%D%/twisted_mass/cgm_invert_tmQ2.cpp \

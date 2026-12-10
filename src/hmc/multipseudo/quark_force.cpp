@@ -44,7 +44,8 @@ namespace nissa
 					      const std::vector<std::vector<pseudofermion_t>>& pf,
 					      const theory_pars_t& tp,
 					      const std::vector<rat_approx_t>& appr,
-					      const double& residue)
+					      const double residue,
+					      const bool useSinglePrec)
   {
     //allocate or not clover term and inverse evn clover term
     EoField<clover_term_t>* Cl=nullptr;
@@ -87,7 +88,7 @@ namespace nissa
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		summ_the_rootst_eoimpr_quark_force(F,conf,*pf[iflav][ipf].stag,bf,app,residue);
+		summ_the_rootst_eoimpr_quark_force(F,conf,*pf[iflav][ipf].stag,bf,app,residue,useSinglePrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
 		CRASH("reimplement");//summ_the_roottm_clov_eoimpr_quark_force(F,conf,q.kappa,q.cSW,Cl[ODD],invCl_evn,q.mass,*pf[iflav][ipf].Wils,bf,app,residue);
@@ -116,17 +117,18 @@ namespace nissa
 			   std::vector<std::vector<pseudofermion_t>>& pf,
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
-			   const double& residue)
+			   const double residue,
+			   const bool useSinglePrec)
   {
     const int nlevls=physics.fsmear_pars.nlevels();
     
     //first of all we take care of the trivial case
     if(nlevls==0)
-      compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue);
+      compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue,useSinglePrec);
     else
       {
         FsmearStack stack(physics.fsmear_pars,conf);
-        compute_quark_force_no_stout_remapping(F,stack.final_conf(),pf,physics,appr,residue);
+        compute_quark_force_no_stout_remapping(F,stack.final_conf(),pf,physics,appr,residue,useSinglePrec);
         stack.remap(F);
       }
     

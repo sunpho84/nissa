@@ -198,16 +198,17 @@ namespace nissa
 	  color_copy(out[ie],o);
 	});
     
-    if(mass2!=0)
+    const F diagonal=static_cast<F>(mass2);
+    if(diagonal!=0)
       {
 	PAR(0,locVolh,
-	    CAPTURE(mass2,
+	    CAPTURE(diagonal,
 		    TO_WRITE(out),
 		    TO_READ(in)),ie,
 	    {
 	      UNROLL_FOR_ALL_COLS(ic)
 		UNROLL_FOR(ri,0,2)
-		  out[ie][ic][ri]=mass2*in[ie][ic][ri]-out[ie][ic][ri]*0.25;
+		  out[ie][ic][ri]=diagonal*in[ie][ic][ri]-out[ie][ic][ri]*F{0.25};
 	    });
       }
     else
@@ -217,7 +218,7 @@ namespace nissa
 	    {
 	      UNROLL_FOR_ALL_COLS(ic)
 		UNROLL_FOR(ri,0,2)
-		  out[ie][ic][ri]*=-0.25;
+		  out[ie][ic][ri]*=F{-0.25};
 	    });
       }
     
@@ -225,27 +226,33 @@ namespace nissa
   }
   
   /// Functor needed to find the call to apply_stD2ee_m2 with specific conf and temp
+  template <typename F>
   struct ApplyStD2eeM2Functor
   {
     /// Conf to be used
-    const EoField<quad_su3>& eo_conf;
+    const EoField<QuadSu3<F>>& eo_conf;
     
     /// Temporary vector
-    OddField<color>& temp;
+    OddField<Color<F>>& temp;
+    
+    /// Diagonal term of the common system in a shifted solve
+    double baseMass2;
     
     /// Callable
-    void operator()(EvnField<color>& out,
-		    const double& mass2,
-		    const EvnField<color>& in)
+    void operator()(EvnField<Color<F>>& out,
+		    const double mass2,
+		    const EvnField<Color<F>>& in) const
     {
-      apply_stD2ee_m2(out,eo_conf,temp,mass2,in);
+      apply_stD2ee_m2(out,eo_conf,temp,mass2+baseMass2,in);
     }
     
     /// Construct taking reference
-    ApplyStD2eeM2Functor(const EoField<quad_su3>& eo_conf,
-			 OddField<color>& temp) :
+    ApplyStD2eeM2Functor(const EoField<QuadSu3<F>>& eo_conf,
+			 OddField<Color<F>>& temp,
+			 const double baseMass2=0) :
       eo_conf(eo_conf),
-      temp(temp)
+      temp(temp),
+      baseMass2(baseMass2)
     {
     }
   };

@@ -363,10 +363,29 @@ namespace nissa
       return res;
     }
     
-    /// Squared norm
-    Fund norm2() const
+    /// Squared norm with optional wider arithmetic for the squares and their sum
+    template <typename Acc=Fund>
+    Acc norm2() const
     {
-      return realPartOfScalarProdWith(*static_cast<const D*>(this));
+      const D& self=*static_cast<const D*>(this);
+      Field<Acc,D::fieldCoverage,D::spaceTimeLayout,MS> siteNorms("siteNorms");
+      
+      PAR_ON_MEMORY_SPACE(MS,0,self.nSites(),
+			  CAPTURE(TO_READ(self),TO_WRITE(siteNorms)),site,
+	{
+	  Acc norm{};
+	  UNROLL_FOR(internalDeg,0,nInternalDegs)
+	    {
+	      const Acc value=static_cast<Acc>(self(site,internalDeg));
+	      norm+=value*value;
+	    }
+	  siteNorms[site]=norm;
+	});
+      
+      Acc result;
+      siteNorms.reduceNoPreserve(result);
+      
+      return result;
     }
     
     /// Communicate the halo
@@ -820,12 +839,6 @@ namespace nissa
 	    UNROLL_FOR(internalDeg,0,nInternalDegs)
 	      t(site,internalDeg)=0.0;
 	  });
-    }
-    
-    /// Squared norm
-    Fund norm2() const
-    {
-      return this->realPartOfScalarProdWith(*this);
     }
     
     /// Put the field to the new norm, returning the reciprocal of normalizing factor
@@ -1795,12 +1808,13 @@ namespace nissa
       return *this;
     }
     
-    /// Returns the squared norm
-    Fund norm2() const
+    /// Returns the squared norm with the same accumulation precision on both parities
+    template <typename Acc=Fund>
+    Acc norm2() const
     {
       return
-	evenPart.norm2()+
-	oddPart.norm2();
+	evenPart.template norm2<Acc>()+
+	oddPart.template norm2<Acc>();
     }
   };
   

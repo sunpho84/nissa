@@ -146,7 +146,7 @@ namespace nissa
     EoField<quad_su3> F("F");
     
     //compute the force
-    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue);
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
     
     //#define DEBUG_FORCE
     

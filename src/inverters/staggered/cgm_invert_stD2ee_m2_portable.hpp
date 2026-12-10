@@ -1,32 +1,19 @@
 #ifndef _CGM_INVERT_STD2EE_M2_PORTABLE_HPP
 #define _CGM_INVERT_STD2EE_M2_PORTABLE_HPP
 
-#include <dirac_operators/stD/dirac_operator_stD.hpp>
-#include <inverters/templates/cgm_invert_template_threaded.hpp>
+#include <base/field.hpp>
 #include <new_types/rat_approx.hpp>
 
 namespace nissa
 {
-  inline void inv_stD2ee_m2_cgm_portable_run_hm_up_to_comm_prec(std::vector<EvnField<color>>& chi_e,
-								const EoField<quad_su3>& eo_conf,
-								const std::vector<double>& poles,
-								const int& niter_max,
-								const double& residue,
-								const EvnField<color>& pf)
-  {
-    /// Field to be used as a temporary
-    OddField<color> temp("temp",WITH_HALO);
-    
-    /// Applier
-    ApplyStD2eeM2Functor applier(eo_conf,temp);
-    
-    cgm_invert(chi_e,
-	       poles,
-	       applier,
-	       niter_max,
-	       std::vector<double>(poles.size(),residue),
-	       pf);
-  }
+  /// Solve the shifted staggered systems using the selected precision path
+  void inv_stD2ee_m2_cgm_portable_run_hm_up_to_comm_prec(std::vector<EvnField<color>>& solutions,
+						       const EoField<quad_su3>& conf,
+						       const std::vector<double>& poles,
+						       const int maxIterations,
+						       const double residue,
+						       const EvnField<color>& source,
+						       const bool useSinglePrec=false);
   
   inline void summ_src_and_all_inv_stD2ee_m2_cgm_portable(EvnField<color>& chi_e,
 							  const EoField<quad_su3>& eo_conf,

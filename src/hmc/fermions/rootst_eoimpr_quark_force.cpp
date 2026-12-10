@@ -9,6 +9,8 @@
 #include "new_types/su3.hpp"
 #include "threads/threads.hpp"
 
+#include "rootst_eoimpr_quark_force.hpp"
+
 namespace nissa
 {
   //Compute the fermionic force the rooted staggered eoprec improved theory.
@@ -19,7 +21,8 @@ namespace nissa
 					  const EvnField<color>& pf,
 					  const EoField<quad_u1>& u1b,
 					  const rat_approx_t& appr,
-					  const double& residue)
+					  const double residue,
+					  const bool useSinglePrec)
   {
     const int nterms=
       appr.degree();
@@ -27,7 +30,6 @@ namespace nissa
     START_TIMING(quark_force_over_time,nquark_force_over);
     
     //allocate each terms of the expansion
-    std::vector<OddField<color>> v_o(nterms,{"v_o",WITH_HALO});
     std::vector<EvnField<color>> chi_e(nterms,{"chi_e",WITH_HALO});
     
     //add the background fields
@@ -35,13 +37,16 @@ namespace nissa
     
     //invert the various terms
     STOP_TIMING(quark_force_over_time);
-    inv_stD2ee_m2_cgm_run_hm_up_to_comm_prec(chi_e,eo_conf,appr.poles,1000000,residue,pf);
+    const int maxIterations=1000000;
+    inv_stD2ee_m2_cgm_run_hm_up_to_comm_prec(chi_e,eo_conf,appr.poles,maxIterations,residue,pf,useSinglePrec);
+    
     UNPAUSE_TIMING(quark_force_over_time);
     
     ////////////////////
     
     //summ all the terms performing appropriate elaboration
     //possible improvement by communicating more borders together
+    std::vector<OddField<color>> v_o(nterms,{"v_o",WITH_HALO});
     for(int iterm=0;iterm<nterms;iterm++) apply_stDoe(v_o[iterm],eo_conf,chi_e[iterm]);
     
     //remove the background fields
