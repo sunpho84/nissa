@@ -312,11 +312,12 @@ namespace nissa
 	      memorySpaceName(DMS),memorySpaceName(MS));
     }
     
-    /// Re(*this,out)
-    template <typename F>
-    Fund realPartOfScalarProdWith(const FieldFeat<F>& _oth) const
+    /// Real part of the scalar product with optional wider accumulation
+    template <typename Acc=Fund,
+	      typename F>
+    Acc realPartOfScalarProdWith(const FieldFeat<F>& _oth) const
     {
-      Fund res;
+      Acc res;
       
 // #ifdef USE_CUDA
 //       if(spaceTimeLayout==SpaceTimeLayout::CPU or bord_vol==0 or haloEdgesPresence==WITHOUT_HALO)
@@ -332,7 +333,7 @@ namespace nissa
 //       else
 // 	{
 // #endif
-	  Field<Fund,F::fieldCoverage> buf("buf");
+	  Field<Acc,F::fieldCoverage> buf("buf");
 	  
 	  /// Parsing is a bit failing in some version of cuda
 	  const D& self=
@@ -347,9 +348,9 @@ namespace nissa
 		      TO_READ(oth)),
 	      site,
 	      {
-		Fund r{};
+		Acc r{};
 		UNROLL_FOR(internalDeg,0,nInternalDegs)
-		  r+=self(site,internalDeg)*oth(site,internalDeg);
+		  r+=static_cast<Acc>(self(site,internalDeg))*static_cast<Acc>(oth(site,internalDeg));
 		buf[site]=r;
 	      });
 	  
