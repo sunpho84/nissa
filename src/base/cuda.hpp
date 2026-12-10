@@ -5,6 +5,8 @@
 # include "config.hpp"
 #endif
 
+#include <algorithm>
+
 #include <base/memory_manager.hpp>
 #include <routines/mpi_routines.hpp>
 
@@ -39,6 +41,35 @@ namespace nissa
 	iCudaDevice=rank%nCudaDevices;
 	DECRYPT_CUDA_ERROR(cudaSetDevice(iCudaDevice),"Unable to set device %d",iCudaDevice);
       }
+  }
+  
+  /// Bound a one-dimensional block by kernel and active-device resource limits
+  /// Dynamic shared memory is sharedBytesPerThread*blockSize, in addition to static storage
+  /// Use the default shared-memory budget without opting into larger per-block allocations
+  /// Callers may cache the result while the active device and kernel attributes stay fixed
+  template <typename Kernel>
+  inline int cudaBlockSizeLimit(const Kernel kernel,
+                                const size_t sharedBytesPerThread=0)
+  {
+    cudaFuncAttributes attributes{};
+    DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&attributes,kernel),"CUDA block-size kernel attributes");
+    int device=0;
+    DECRYPT_CUDA_ERROR(cudaGetDevice(&device),"CUDA block-size device");
+    cudaDeviceProp properties{};
+    DECRYPT_CUDA_ERROR(cudaGetDeviceProperties(&properties,device),"CUDA block-size device properties");
+    int limit=std::min(attributes.maxThreadsPerBlock,properties.maxThreadsPerBlock);
+    
+    if(sharedBytesPerThread!=0)
+      {
+        const size_t available=
+          attributes.sharedSizeBytes>=properties.sharedMemPerBlock?0:
+          properties.sharedMemPerBlock-attributes.sharedSizeBytes;
+        const size_t dynamicAvailable=
+          std::min(available,static_cast<size_t>(attributes.maxDynamicSharedSizeBytes));
+        limit=static_cast<int>(std::min(static_cast<size_t>(limit),dynamicAvailable/sharedBytesPerThread));
+      }
+    
+    return limit;
   }
   
   /// Returns the cudaMemcpyKind corresponding to the required copy from/to

@@ -128,17 +128,6 @@ namespace nissa
       {
 	VERBOSITY_LV3_MASTER_PRINTF("/////////////////////////////////////////////////////////////////\n");
 	
-	/// Attributes of the function
-	static const cudaFuncAttributes attr=
-	  []()
-	  {
-	    /// Fetch the attributes of the kernel function and return
-	    cudaFuncAttributes attr;
-	    cudaFuncGetAttributes(&attr,cudaGenericKernel<IMin,IMax,F>);
-	    
-	    return attr;
-	  }();
-	
 	/// Proxy for the info of the kernel
 	auto k=
 	  []() -> KernelInfo&
@@ -186,16 +175,9 @@ namespace nissa
 			       func,file,line,(int)min,(int)max,blockSize);
 	  };
 	
-	/// Gets the maximum number of threads per block
-	const int nMaxThreads=
-	  attr.maxThreadsPerBlock;
-	
-	if(nMaxThreads<=0)
-	  {
-	    const cudaError_t possErr=cudaGetLastError();
-	    const char* err=possErr?cudaGetErrorName(possErr):"no error";
-	    CRASH("kernel %s file %s line %d has max threads per block=%d, result of quering cuda for error: %s",func,file,line,nMaxThreads,err);
-	  }
+	/// Resource limits stay fixed for this kernel on the selected device
+	static const int nMaxThreads=
+	  cudaBlockSizeLimit(cudaGenericKernel<IMin,IMax,F>);
 	
 	runTunedWorkload(id,loopLength,1,nMaxThreads,launch,launch);
       }
