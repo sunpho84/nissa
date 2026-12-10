@@ -305,7 +305,7 @@ namespace nissa
             // Both kernels form one workload, whose production time also includes host readback
             // Trials only read input and overwrite scratch, leaving pending field backup hooks untouched
             runTunedWorkload(tuningKernelId<Reader,Op>(nslices),perSlice,32,maxThreads,
-                             benchmark,production,TuningBackupPolicy::None,geometry);
+                             benchmark,production,false,geometry);
             for(int slice=0;slice<nslices;slice++)
               assign(result[slice],host[slice].data);
             manager->release(partials);

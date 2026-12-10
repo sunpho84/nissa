@@ -130,16 +130,6 @@ namespace nissa
     return static_cast<int>(id);
   }
   
-  /// Select whether tuning consumes the pending field backup and restoration hooks
-  enum struct TuningBackupPolicy
-  {
-    /// Preserve ordinary parallel-loop backup behavior
-    RegisteredHooks,
-    
-    /// Leave pending hooks untouched for read-only or independently restored workloads
-    None
-  };
-  
   /// Default launch description for a single linear parallel loop
   struct LinearLaunchGeometry
   {
@@ -279,6 +269,7 @@ namespace nissa
   }
   
   /// Fetches the optimal block size in the archive, or tunes the kernel
+  /// useRegisteredHooks=false leaves pending field backup and restoration hooks untouched
   template <typename F,
             typename Geometry=LinearLaunchGeometry>
   int getOptimalBlockSize(const int kernelId,
@@ -286,7 +277,7 @@ namespace nissa
                           const int minBlockSize,
                           const int maxBlockSize,
                           const F& launch,
-                          const TuningBackupPolicy backupPolicy=TuningBackupPolicy::RegisteredHooks,
+                          const bool useRegisteredHooks=true,
                           const Geometry& geometry=Geometry{})
   {
     /// Decide whether to print
@@ -358,7 +349,7 @@ namespace nissa
 	
 	// Decide ownership once: a suppressed or read-only call leaves pending hooks untouched
 	const bool useBackupHooks=
-	  backupPolicy==TuningBackupPolicy::RegisteredHooks and not doNotBackupDuringBenchmark;
+	  useRegisteredHooks and not doNotBackupDuringBenchmark;
 	BenchmarkActions restoreHooks;
 	if(useBackupHooks)
 	  {
@@ -463,6 +454,7 @@ namespace nissa
   /// Tune and execute any synchronous workload, counting only its production invocation
   /// Benchmark and production callbacks may differ, for example by a blocking result transfer
   /// Callers own allocations and completion; geometry describes their launches only for tracing
+  /// useRegisteredHooks=false opts out of pending field backup and restoration hooks
   template <typename Benchmark,
             typename Production,
             typename Geometry=LinearLaunchGeometry>
@@ -472,11 +464,11 @@ namespace nissa
                         const int maxBlockSize,
                         const Benchmark& benchmark,
                         const Production& production,
-                        const TuningBackupPolicy backupPolicy=TuningBackupPolicy::RegisteredHooks,
+                        const bool useRegisteredHooks=true,
                         const Geometry& geometry=Geometry{})
   {
     const int blockSize=
-      getOptimalBlockSize(id,size,minBlockSize,maxBlockSize,benchmark,backupPolicy,geometry);
+      getOptimalBlockSize(id,size,minBlockSize,maxBlockSize,benchmark,useRegisteredHooks,geometry);
     
     if(blockSize<minBlockSize or blockSize>maxBlockSize or (blockSize&(blockSize-1))!=0)
       CRASH("Invalid cached block size %d (allowed [%d;%d])",blockSize,minBlockSize,maxBlockSize);
