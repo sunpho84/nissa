@@ -1,36 +1,43 @@
-173a174,208
-> nvcc)
-> 
->     generate=false
->     for arg
->     do
-> 	if test "$arg" = "-c"
-> 	then
-> 	    generate=true
-> 	fi
->     done
->     
->     if test $generate = true
->     then
-> 	command="$@ -x cu --generate-dependencies -MT $object --output-file $tmpdepfile"
-> 	command=$(echo $command|sed 's|-o '$object'||;s|-x cu||;s|-c ||;s|-dc ||')
-> 	$command
-> 	
-> 	stat=$?
-> 	
-> 	if test $stat -eq 0; then :
-> 	else
-> 	    rm -f "$tmpdepfile"
-> 	    exit $stat
-> 	fi
->     fi
-> 
->     mv "$tmpdepfile" "$depfile"
-> 
->     "$@"
->     stat=$?
->     if test $stat -ne 0
->     then
-> 	exit $stat
->     fi
->    ;;
+--- a/config/depcomp
++++ b/config/depcomp
+@@ -174,2 +174,40 @@
+ case "$depmode" in
++nvcc)
++  # Generate dependencies with empty header targets, so removed headers do not
++  # prevent make from rebuilding their former includers
++  nvcc_dependencies ()
++  {
++    skip_output=false
++    for arg
++    do
++      shift
++      if test "$skip_output" = true; then
++        skip_output=false
++      else
++        case $arg in
++        -o | --output-file) skip_output=true ;;
++        -o?* | --output-file=* | -c | --compile | -dc | --device-c) ;;
++        *) set -- "$@" "$arg" ;;
++        esac
++      fi
++    done
++    "$@" --generate-dependencies -MP -MT "$object" -MF "$tmpdepfile"
++  }
++  nvcc_dependencies "$@"
++  stat=$?
++  if test $stat -ne 0; then
++    rm -f "$tmpdepfile"
++    exit $stat
++  fi
++
++  # Publish the dependency file only after compilation also succeeds
++  "$@"
++  stat=$?
++  if test $stat -ne 0; then
++    rm -f "$tmpdepfile"
++    exit $stat
++  fi
++  mv "$tmpdepfile" "$depfile"
++  ;;
++
+ gcc3)
