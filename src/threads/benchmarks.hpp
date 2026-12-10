@@ -65,20 +65,20 @@ namespace nissa
     /// Optimal block size for execution
     int optimalBlockSize{0};
   };
-
+  
   /// Reason for stopping the timing of one block size
   enum struct TuningStopReason
-  {
-    /// The measured mean reached the requested precision
-    Stable,
-
-    /// The time budget was exhausted
-    TimeLimit,
-
-    /// The maximum number of launches was reached
-    IterationLimit
-  };
-
+    {
+      /// The measured mean reached the requested precision
+      Stable,
+      
+      /// The time budget was exhausted
+      TimeLimit,
+      
+      /// The maximum number of launches was reached
+      IterationLimit
+    };
+  
   /// Return a concise description of a tuning stop reason
   inline const char* tuningStopReasonName(const TuningStopReason reason)
   {
@@ -86,17 +86,17 @@ namespace nissa
       {
       case TuningStopReason::Stable:
         return "stable";
-
+	
       case TuningStopReason::TimeLimit:
         return "time-limit";
-
+	
       case TuningStopReason::IterationLimit:
         return "iteration-limit";
       }
-
+    
     CRASH("Unknown tuning stop reason");
   }
-
+  
   /// Info, statistics and parameters to launch a kernel
   struct KernelInfoLaunchParsStat
   {

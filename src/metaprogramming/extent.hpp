@@ -1,6 +1,7 @@
 #ifndef _EXTENT_HPP
 #define _EXTENT_HPP
 
+#include <array>
 #include <cstddef>
 #include <type_traits>
 
@@ -54,6 +55,15 @@ namespace nissa
     typename impl::_DuplicateExtents<T,Fund>::type;
   
   using I=int[5][3];
+  
+  /// Give scalars and C arrays the same copyable, returnable value representation
+  ///
+  /// C++ cannot return a C array by value or assign it directly, but std::array<T,1>
+  /// stores T as an element and supplies those operations, including for nested arrays
+  /// Access the original T through value[0], preserving existing function interfaces
+  /// For scalar T the extra array layer is redundant, but keeps generic code uniform
+  template <typename T>
+  using Value=std::array<T,1>;
 }
 
 #endif

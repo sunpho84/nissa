@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "localReductionV1.hpp"
+#include "metaprogramming/extent.hpp"
 
 /// V2 reduces each logical slice through independent partials and a final merge
 /// Readers separate the algorithm from field layout and from compact scratch storage
@@ -36,41 +37,6 @@ namespace nissa
 {
   namespace localReductionDetails
   {
-    /// Copyable reduction value, including C-array components
-    template <typename T>
-    struct Value
-    {
-      /// Native value passed to the existing reduction functor
-      T data;
-    };
-    
-    /// Copy scalar or array values without flattening across array subobjects
-    template <typename T>
-    CUDA_HOST_AND_DEVICE inline void assign(T& destination,
-                                           const T& source)
-    {
-      if constexpr(std::is_array_v<T>)
-        for(size_t i=0;i<std::extent_v<T>;i++)
-          assign(destination[i],source[i]);
-      else
-        destination=source;
-    }
-    
-    /// Load one value through the field's layout-aware flattened component accessor
-    template <typename T,
-              typename View>
-    CUDA_HOST_AND_DEVICE inline void load(T& destination,
-                                         const View& source,
-                                         const int64_t site,
-                                         int& component)
-    {
-      if constexpr(std::is_array_v<T>)
-        for(size_t i=0;i<std::extent_v<T>;i++)
-          load(destination[i],source,site,component);
-      else
-        destination=source(site,component++);
-    }
-    
     /// Read original field values without exposing or assuming their physical layout
     template <typename T,
               typename View>
@@ -82,9 +48,24 @@ namespace nissa
       /// Materialize the native scalar or array for the reduction functor
       CUDA_HOST_AND_DEVICE Value<T> operator()(const int64_t site) const
       {
-        Value<T> value;
+	/// Load one value through the field's layout-aware flattened component accessor
+	auto load=
+	  []<typename U>(const auto& load,
+	     U& destination,
+	     const View& source,
+	     const int64_t site,
+	     int& component)
+	  {
+	    if constexpr(std::is_array_v<U>)
+	      for(size_t i=0;i<std::extent_v<U>;i++)
+		load(load,destination[i],source,site,component);
+	    else
+	      destination=source(site,component++);
+	  };
+	
+	Value<T> value;
         int component=0;
-        load(value.data,view,site,component);
+        load(load,value[0],view,site,component);
         
         return value;
       }
@@ -124,13 +105,16 @@ namespace nissa
                   const int nslices,
                   const Op& op)
     {
-      static const bool reported=[]()
-      {
-        MASTER_PRINTF("Local reduction v2: using v1 for this value type (size %zu)\n",sizeof(T));
-        
-        return true;
-      }();
+      static const bool reported=
+	[]()
+	{
+	  MASTER_PRINTF("Local reduction v2: using v1 for this value type (size %zu)\n",sizeof(T));
+	  
+	  return true;
+	}();
+      
       (void)reported;
+      
       locReduceV1(result,buffer,n,nslices,op);
     }
     
@@ -167,7 +151,7 @@ namespace nissa
               site<perSlice;site+=static_cast<int64_t>(blocksPerSlice)*blockSize)
             {
               const auto next=source(slice*perSlice+site);
-              op(value.data,next.data);
+              op(value[0],next[0]);
             }
           partial[thread]=value;
         }
@@ -177,7 +161,7 @@ namespace nissa
       for(int stride=blockSize/2;stride>0;stride/=2)
         {
           if(thread<stride and thread+stride<active)
-            op(partial[thread].data,partial[thread+stride].data);
+            op(partial[thread][0],partial[thread+stride][0]);
           __syncthreads();
         }
       
@@ -225,6 +209,19 @@ namespace nissa
 			     const int nslices,
 			     const Op& op)
   {
+    /// Copy scalar or array values without flattening across array subobjects
+    const auto assign=
+      []<typename U>(const auto& assign,
+		     U& destination,
+		     const U& source)
+      {
+	if constexpr(std::is_array_v<U>)
+	  for(size_t i=0;i<std::extent_v<U>;i++)
+	    assign(assign,destination[i],source[i]);
+	else
+	  destination=source;
+      };
+    
     using namespace localReductionDetails;
     const int64_t perSlice=n/nslices;
 #ifdef USE_CUDA
@@ -236,23 +233,18 @@ namespace nissa
             const auto source=buffer.getReadable();
             const FieldReader<T,std::remove_cvref_t<decltype(source)>> reader{source};
             using Reader=std::remove_cvref_t<decltype(reader)>;
-            static const int maxThreads=[]()
-            {
-              cudaFuncAttributes first{},last{};
-              DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&first,reduceBlocks<T,Reader,Op>),"Reduction partial attributes");
-              DECRYPT_CUDA_ERROR(cudaFuncGetAttributes(&last,reduceBlocks<T,PartialReader<T>,Op>),"Reduction final attributes");
-              int device=0;
-              cudaDeviceProp properties{};
-              DECRYPT_CUDA_ERROR(cudaGetDevice(&device),"Reduction device");
-              DECRYPT_CUDA_ERROR(cudaGetDeviceProperties(&properties,device),"Reduction device properties");
-              const size_t sharedAvailable=properties.sharedMemPerBlock-std::max(first.sharedSizeBytes,last.sharedSizeBytes);
-              const int limit=std::min({first.maxThreadsPerBlock,last.maxThreadsPerBlock,
-                                        static_cast<int>(sharedAvailable/sizeof(Value<T>))});
-              if(limit<64)
-                CRASH("Insufficient resources for local reduction tuning");
-              
-              return limit;
-            }();
+	    
+	    static const int maxThreads=
+	      []()
+	      {
+		const int limit=std::min(
+		  cudaBlockSizeLimit(reduceBlocks<T,Reader,Op>,sizeof(Value<T>)),
+		  cudaBlockSizeLimit(reduceBlocks<T,PartialReader<T>,Op>,sizeof(Value<T>)));
+		if(limit<64)
+		  CRASH("Insufficient resources for local reduction tuning");
+		
+		return limit;
+	      }();
             
             // The smallest candidate (32 threads) needs the most partials
             // Reserve that capacity once; each candidate overwrites its own partials and final output
@@ -267,7 +259,9 @@ namespace nissa
             auto* manager=memoryManager<MemorySpace::GPU>();
             auto* partials=manager->template provide<Value<T>>(nPartials+nslices);
             auto* compact=partials+nPartials;
-            const auto launch=[&](const int threads)
+	    
+            const auto launch=
+	      [&](const int threads)
             {
               const int blocks=blocksPerSlice(perSlice,threads);
               
@@ -281,33 +275,40 @@ namespace nissa
               reduceBlocks<T><<<nslices,threads,sharedBytes>>>(PartialReader<T>{partials},blocks,1,compact,op);
               DECRYPT_CUDA_ERROR(cudaGetLastError(),"Local reduction v2 final kernel");
             };
-            const auto benchmark=[&](const int threads)
+	    
+	    const auto benchmark=
+	      [&](const int threads)
             {
               launch(threads);
               
               // Synchronize once after both launches so tuning measures completed device work
               DECRYPT_CUDA_ERROR(cudaDeviceSynchronize(),"Local reduction v2 tuning");
             };
+	    
             std::vector<Value<T>> host(nslices);
-            const auto production=[&](const int threads)
+            const auto production=
+	      [&](const int threads)
             {
               launch(threads);
               DECRYPT_CUDA_ERROR(cudaMemcpy(host.data(),compact,nslices*sizeof(Value<T>),cudaMemcpyDeviceToHost),
                                  "Local reduction v2 result transfer");
               // The blocking transfer completes both kernels, so accounting adds no synchronization
             };
-            const auto geometry=[&](const int64_t size,
-                                    const int threads)
-            {
-              return "grid-partials="+std::to_string(static_cast<int64_t>(nslices)*blocksPerSlice(size,threads))+
-                " grid-final="+std::to_string(nslices)+" shared-bytes="+std::to_string(threads*sizeof(Value<T>));
-            };
+	    
+            const auto geometry=
+	      [&](const int64_t size,
+		  const int threads)
+	      {
+		return "grid-partials="+std::to_string(static_cast<int64_t>(nslices)*blocksPerSlice(size,threads))+
+		  " grid-final="+std::to_string(nslices)+" shared-bytes="+std::to_string(threads*sizeof(Value<T>));
+	      };
+	    
             // Both kernels form one workload, whose production time also includes host readback
             // Trials only read input and overwrite scratch, leaving pending field backup hooks untouched
             runTunedWorkload(tuningKernelId<Reader,Op>(nslices),perSlice,32,maxThreads,
                              benchmark,production,false,geometry);
             for(int slice=0;slice<nslices;slice++)
-              assign(result[slice],host[slice].data);
+              assign(assign,result[slice],host[slice][0]);
             manager->release(partials);
           }
         else
@@ -338,7 +339,7 @@ namespace nissa
             for(int64_t site=begin+1;site<end;site++)
               {
                 const auto next=reader(slice*perSlice+site);
-                op(value.data,next.data);
+                op(value[0],next[0]);
               }
             partials[partial]=value;
           }
@@ -346,8 +347,8 @@ namespace nissa
           {
             auto value=partials[static_cast<int64_t>(slice)*blocks];
             for(int block=1;block<blocks;block++)
-              op(value.data,partials[static_cast<int64_t>(slice)*blocks+block].data);
-            assign(result[slice],value.data);
+              op(value[0],partials[static_cast<int64_t>(slice)*blocks+block][0]);
+            assign(assign,result[slice],value[0]);
           }
       }
   }
@@ -367,7 +368,6 @@ namespace nissa
     else
       localReductionDetails::fallback(result,buffer,n,nslices,op);
   }
-
 }
 
 #endif
