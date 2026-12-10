@@ -186,6 +186,15 @@ namespace nissa
   }
   
   ////////////////////////////////////////////////// read and write ////////////////////////////////////////
+
+  std::string ILDG_File_read_record(ILDG_File& file,
+				   const ILDG_header& header)
+  {
+    std::string data(header.data_length,'\0');
+    ILDG_File_read_all(data.data(),file,data.size());
+
+    return data;
+  }
   
   //simultaneous read from all node
   void ILDG_File_read_all(void *data,ILDG_File &file,size_t nbytes_req)
@@ -310,10 +319,8 @@ namespace nissa
 	  else
 	    {
 	      //load the message and pass to next
-	      char *data=(char*)malloc(header.data_length);
-	      ILDG_File_read_all((void*)data,file,header.data_length);
-	      last_mess=ILDG_bin_message_append_to_last(last_mess,header.type,data,header.data_length);
-	      free(data);
+	      const auto data=ILDG_File_read_record(file,header);
+	      last_mess=ILDG_bin_message_append_to_last(last_mess,header.type,data.data(),data.size());
 	    }
       }
     
@@ -323,7 +330,7 @@ namespace nissa
   // Read the checksum
   Checksum ILDG_File_read_checksum(ILDG_File &file)
   {
-    Checksum check_read;
+    Checksum check_read{};
     
     //search the field
     const char record_name[]="scidac-checksum";

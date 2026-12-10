@@ -51,23 +51,41 @@ namespace nissa
       MASTER_PRINTF("Data checksum not found.\n");
   }
   
+  /// Read a named lattice field from the current position in an open ILDG file
   template <typename T>
   void read_real_vector(LxField<T>& out,
-			const std::string& path,
+			ILDG_File& file,
 			const char *record_name,
 			ILDG_message *mess=nullptr)
   {
-    //Open file
-    ILDG_File file=ILDG_File_open_for_read(path);
-    
     //Search the record
     ILDG_header header;
     const int found=ILDG_File_search_record(header,file,record_name,mess);
     if(not found) CRASH("Error, record %s not found.\n",record_name);
     
     read_real_vector(out,file,header,mess);
-    
-    //Close the file
+  }
+  
+  /// Read a named lattice field into both parities using a reusable LX buffer
+  template <typename T>
+  void read_real_vector(EoField<T>& out,
+			LxField<T>& work,
+			ILDG_File& file,
+			const char* record)
+  {
+    read_real_vector(work,file,record);
+    split_lx_vector_into_eo_parts(out,work);
+  }
+  
+  /// Open, read and close an ILDG file containing a named lattice field
+  template <typename T>
+  void read_real_vector(LxField<T>& out,
+			const std::string& path,
+			const char* record,
+			ILDG_message* mess=nullptr)
+  {
+    ILDG_File file=ILDG_File_open_for_read(path);
+    read_real_vector(out,file,record,mess);
     ILDG_File_close(file);
   }
   

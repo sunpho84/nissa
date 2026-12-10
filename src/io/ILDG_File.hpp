@@ -93,6 +93,9 @@ namespace nissa
   void ILDG_File_close(ILDG_File &file);
   void ILDG_File_master_write(ILDG_File &file,void *data,size_t nbytes_req);
   void ILDG_File_read_all(void *data,ILDG_File &file,size_t nbytes_req);
+  /// Read the payload after its record header has been consumed
+  std::string ILDG_File_read_record(ILDG_File& file,
+				   const ILDG_header& header);
   Checksum ILDG_File_read_checksum(ILDG_File &file);
   
   void ILDG_File_seek_to_next_eight_multiple(ILDG_File &file);

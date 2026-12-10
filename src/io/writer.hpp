@@ -41,6 +41,17 @@ namespace nissa
     VERBOSITY_LV2_MASTER_PRINTF("Time elapsed in writing: %f s\n",take_time()-time);
   }
   
+  /// Write both parities as a lattice field using a reusable LX buffer
+  template <typename T>
+  void write_real_vector(ILDG_File& file,
+			 const EoField<T>& field,
+			 LxField<T>& work,
+			 const char* record)
+  {
+    paste_eo_parts_into_lx_vector(work,field);
+    write_real_vector(file,work,record);
+  }
+  
   /// Wrapper opening the file
   template <typename T>
   void write_real_vector(const std::string& path,
