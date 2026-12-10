@@ -990,18 +990,25 @@ namespace nissa
     
 #undef PROVIDE_CASTS
     
-    /// Returns a copy cast to the given fund
+    /// Convert the local sites to the requested scalar type and allocate the requested halo storage
     template <typename NewFund>
-    auto fundCast() const
+    auto fundCast(const HaloEdgesPresence haloStorage) const
     {
       /// Type to be used for the new underlying struct
       using NewT=
 	DuplicateExtents<T,NewFund>;
       
-      Field<NewT,FC,STL> res(name(),haloEdgesPresence);
+      Field<NewT,FC,STL,MS> res(name(),haloStorage);
       res=*this;
       
       return res;
+    }
+    
+    /// Convert the scalar type while keeping the original halo allocation
+    template <typename NewFund>
+    auto fundCast() const
+    {
+      return fundCast<NewFund>(haloEdgesPresence);
     }
     
     /// Constructor
@@ -1409,15 +1416,12 @@ namespace nissa
       auto& self=
 	*this;
       
-      FOR_EACH_SITE_DEG_OF_FIELD(self,
-				 CAPTURE(TO_READ(oth),
-					 TO_WRITE(self)),
-				 site,
-				 iDeg,
-				 {
-				   self(site,iDeg)=oth(site,iDeg);
-				 }
-      );
+      PAR_ON_MEMORY_SPACE(MS,0,self.nSites(),
+			  CAPTURE(TO_READ(oth),TO_WRITE(self)),site,
+	{
+	  UNROLL_FOR(iDeg,0,nInternalDegs)
+	    self(site,iDeg)=oth(site,iDeg);
+	});
       
       doNotBackupDuringBenchmark=b;
     }
@@ -1674,11 +1678,11 @@ namespace nissa
       return {evenPart,oddPart};
     }
     
-    /// Constructor
+    /// Construct from parity fields, moving owned buffers into place
     EoField(Fevn&& ev,
 	    Fodd&& od) :
-      evenPart(ev),
-      oddPart(od)
+      evenPart(std::move(ev)),
+      oddPart(std::move(od))
     {
     }
     
@@ -1772,7 +1776,7 @@ namespace nissa
     
 #undef PROVIDE_SELF_SCALOP
     
-    /// Returns a copy cast to the given fund
+    /// Convert the scalar type while keeping each parity's halo allocation
     template <typename NewFund>
     auto fundCast() const
     {
@@ -1780,8 +1784,20 @@ namespace nissa
 	DuplicateExtents<T,NewFund>;
       
       return
-	EoField<NewT,STL>(this->evenPart.template fundCast<NewFund>(),
-			  this->oddPart.template fundCast<NewFund>());
+	EoField<NewT,STL,MS>(evenPart.template fundCast<NewFund>(),
+			     oddPart.template fundCast<NewFund>());
+    }
+    
+    /// Convert the scalar type and allocate the same requested halo storage for both parities
+    template <typename NewFund>
+    auto fundCast(const HaloEdgesPresence haloStorage) const
+    {
+      using NewT=
+	DuplicateExtents<T,NewFund>;
+      
+      return
+	EoField<NewT,STL,MS>(evenPart.template fundCast<NewFund>(haloStorage),
+			     oddPart.template fundCast<NewFund>(haloStorage));
     }
     
     /// Compare
