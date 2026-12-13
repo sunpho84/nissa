@@ -333,6 +333,7 @@
 %token TK_CHECK_REVERSIBILITY_EACH
 %token TK_REVERSIBILITY_CHECK_DATA_PATH
 %token TK_REVERSIBILITY_REPORT_PATH
+%token TK_PRESERVE_REVERSIBILITY_CHECK
 %token TK_SINGLE_PRECISION_FORCE
 %token TK_NSUBSTEPS
 %token TK_NPSEUDO_FERMS
@@ -779,6 +780,7 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_CHECK_REVERSIBILITY_EACH '=' int_numb {driver->hmc_evol_pars.check_reversibility_each=$4;}
                   | global_evolve_pars TK_REVERSIBILITY_CHECK_DATA_PATH '=' text {driver->hmc_evol_pars.reversibility_check_data_path=*$4;delete $4;}
                   | global_evolve_pars TK_REVERSIBILITY_REPORT_PATH '=' text {driver->hmc_evol_pars.reversibility_report_path=*$4;delete $4;}
+                  | global_evolve_pars TK_PRESERVE_REVERSIBILITY_CHECK '=' int_numb {driver->hmc_evol_pars.preserve_reversibility_check=$4;}
                   | global_evolve_pars TK_SINGLE_PRECISION_FORCE '=' int_numb {driver->hmc_evol_pars.single_precision_force=$4;}
                   | global_evolve_pars TK_NSTEPS '=' int_numb {driver->hmc_evol_pars.nmd_steps=$4;}
                   | global_evolve_pars TK_NSUBSTEPS '=' int_numb {driver->hmc_evol_pars.ngauge_substeps=$4;}

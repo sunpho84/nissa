@@ -31,6 +31,9 @@ namespace nissa
     /// Path of the append-only reversibility report
     std::string reversibility_report_path{"reversibility_report.txt"};
     
+    /// Archive completed reversibility checkpoints with the trajectory number
+    bool preserve_reversibility_check{false};
+    
     /// Solve the staggered force systems in single precision with double-precision verification and cleanup
     bool single_precision_force{false};
     
@@ -62,6 +65,7 @@ namespace nissa
 	  if(full or check_reversibility_each!=100) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
 	  if(full or reversibility_check_data_path!="reversibility_check.dat") os<<" reversibility_check_data_path\t=\t\""<<reversibility_check_data_path<<"\"\n";
 	  if(full or reversibility_report_path!="reversibility_report.txt") os<<" reversibility_report_path\t=\t\""<<reversibility_report_path<<"\"\n";
+	  if(full or preserve_reversibility_check) os<<" preserve_reversibility_check\t=\t"<<preserve_reversibility_check<<"\n";
 	  if(full or single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
 	  if(full||nmd_steps!=def_nmd_steps()) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
 	  if(full||ngauge_substeps!=def_ngauge_substeps()) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
@@ -89,6 +93,7 @@ namespace nissa
 	check_reversibility_each!=100||
 	reversibility_check_data_path!="reversibility_check.dat"||
 	reversibility_report_path!="reversibility_report.txt"||
+	preserve_reversibility_check||
 	single_precision_force||
 	nmd_steps!=def_nmd_steps()||
 	ngauge_substeps!=def_ngauge_substeps();
@@ -280,14 +285,15 @@ namespace nissa
     }
   };
   
-  /// Evolve one RHMC proposal and optionally save its MD state for reversibility replay
+  /// Evolve an RHMC proposal and optionally write its replay data to the supplied staging path
   double multipseudo_rhmc_step(EoField<quad_su3>& out_conf,
 			       const EoField<quad_su3>& in_conf,
 			       theory_pars_t &theory_pars,
 			       hmc_evol_pars_t &simul_pars,
 			       std::vector<rat_approx_t> &rat_appr,
 			       const int itraj,
-			       const std::string& checkpointPath={});
+			       const bool reversibility_check_in_progress=false,
+			       const std::string& staged_checkpoint_path={});
 
 }
 

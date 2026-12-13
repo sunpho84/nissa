@@ -2,8 +2,6 @@
 # include "config.hpp"
 #endif
 
-#include <optional>
-
 #include "hmc/fermions/pseudofermions_generation.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_generation.hpp"
@@ -29,74 +27,92 @@ namespace nissa
 	  poles[flavour*nappr_per_quark+i].shift_all_poles(sign*sqr(theory.quarks[flavour].mass));
   }
   
-  /// Perform a full RHMC step and return the change in Hamiltonian
+  namespace
+  {
+    /// Generate the trajectory source fields or load the pending backward test
+    double start_rhmc_trajectory(MdReversibilityState& state,
+				 EoField<quad_su3>& out_conf,
+				 const EoField<quad_su3>& in_conf,
+				 EoField<quad_su3>& H,
+				 std::vector<std::vector<pseudofermion_t>>& pf,
+				 theory_pars_t& theory,
+				 hmc_evol_pars_t& settings,
+				 std::vector<rat_approx_t>& poles,
+				 const bool reversibility_check_in_progress)
+    {
+      double pf_action=-1;
+      pf=allocate_pseudofermions(theory,settings.npseudo_fs);
+      if(reversibility_check_in_progress)
+	{
+	  load_reversibility_start(state,out_conf,H,pf,settings.reversibility_check_data_path);
+	  shift_staggered_rational_poles(theory,poles,1);
+	}
+      else
+	{
+	  out_conf=in_conf;
+	  EoField<quad_su3> smeared("trajectory startup gauge field",WITH_HALO);
+	  theory.fsmear_pars.smear(smeared,out_conf);
+	  set_expansions(poles,smeared,theory,settings);
+	  shift_staggered_rational_poles(theory,poles,1);
+	  pf_action=generate_pseudofermions(pf,smeared,theory,settings,poles);
+	  generate_hmc_momenta(H);
+	}
+      
+      return pf_action;
+    }
+  }
+  
   double multipseudo_rhmc_step(EoField<quad_su3>& out_conf,
 			       const EoField<quad_su3>& in_conf,
-			       theory_pars_t& theory_pars,
-			       hmc_evol_pars_t& simul_pars,
-			       std::vector<rat_approx_t>& rat_appr,
+			       theory_pars_t& theory,
+			       hmc_evol_pars_t& settings,
+			       std::vector<rat_approx_t>& poles,
 			       const int itraj,
-			       const std::string& checkpoint_path)
+			       const bool reversibility_check_in_progress,
+			       const std::string& staged_checkpoint_path)
   {
-    MASTER_PRINTF("Trajectory %d->%d\n",itraj,itraj+1);
-    MASTER_PRINTF("-----------------------\n");
-    
+    if(reversibility_check_in_progress)
+      VERBOSITY_LV1_MASTER_PRINTF("Backward check of trajectory %d\n",itraj);
+    else
+      MASTER_PRINTF("Trajectory %d->%d\n",itraj,itraj+1);
     const double start_time=take_time();
+    MdReversibilityState check;
     EoField<quad_su3> H("H");
-    out_conf=in_conf;
-    auto pf=allocate_pseudofermions(theory_pars,simul_pars.npseudo_fs);
+    std::vector<std::vector<pseudofermion_t>> pf;
+    const double pf_action=start_rhmc_trajectory(check,out_conf,in_conf,H,pf,theory,settings,
+					       poles,reversibility_check_in_progress);
     
-    std::optional<EoField<quad_su3>> smeared;
-    if(theory_pars.fsmear_pars.nlevels()>0)
+    EoField<quad_su3> smeared("trajectory action gauge field",WITH_HALO);
+    double initial_action=0;
+    if(not reversibility_check_in_progress)
       {
-	smeared.emplace("smeConf",WITH_HALO);
-	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for pseudofermion generation and initial action computation\n");
-	theory_pars.fsmear_pars.smear(*smeared,out_conf);
-	
-	VERBOSITY_LV2_MASTER_PRINTF("Original plaquette: %16.16lg\n",global_plaquette(out_conf));
-	VERBOSITY_LV2_MASTER_PRINTF("Smeared plaquette: %16.16lg\n",global_plaquette(*smeared));
+	theory.fsmear_pars.smear(smeared,out_conf);
+	initial_action=full_theory_action(out_conf,smeared,H,pf,theory,settings,poles,pf_action);
       }
+    else
+      H*=-1.0;
     
-    auto& sme_conf=
-      smeared?*smeared:out_conf;
+    Omelyan_integrator(H,out_conf,pf,theory,settings,poles);
     
-    set_expansions(rat_appr,sme_conf,theory_pars,simul_pars);
-    shift_staggered_rational_poles(theory_pars,rat_appr,1);
-    
-    const double pf_action=generate_pseudofermions(pf,sme_conf,theory_pars,simul_pars,rat_appr);
-    generate_hmc_momenta(H);
-    
-    const double init_action=
-      full_theory_action(out_conf,sme_conf,H,pf,theory_pars,simul_pars,rat_appr,pf_action);
-    VERBOSITY_LV2_MASTER_PRINTF("Initial action: %lg\n",init_action);
-    
-    double delta_action;
-    
-    // Defer the Metropolis decision until the backward pass has completed
-    if(not checkpoint_path.empty())
+    double delta_action=0;
+    if(reversibility_check_in_progress)
       {
-	smeared.reset();
-	evolve_and_write_reversibility_checkpoint(out_conf,H,pf,theory_pars,simul_pars,
-						  rat_appr,itraj+1,init_action,checkpoint_path);
-	delta_action=0.0;
+	finish_reversibility_check(check,out_conf,itraj,
+				  settings.reversibility_check_data_path,
+				  settings.reversibility_report_path,
+				  settings.preserve_reversibility_check);
       }
     else
       {
-	Omelyan_integrator(H,out_conf,pf,theory_pars,simul_pars,rat_appr);
+	theory.fsmear_pars.smear(smeared,out_conf);
+	const double final_action=full_theory_action(out_conf,smeared,H,pf,theory,settings,poles);
+	delta_action=final_action-initial_action;
 	
-	if(smeared)
-	  {
-	    VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for final action computation\n");
-	    theory_pars.fsmear_pars.smear(sme_conf,out_conf);
-	  }
-	
-	const double final_action=
-	  full_theory_action(out_conf,sme_conf,H,pf,theory_pars,simul_pars,rat_appr);
-	VERBOSITY_LV2_MASTER_PRINTF("Final action: %lg\n",final_action);
-	delta_action=final_action-init_action;
+	if(not staged_checkpoint_path.empty())
+	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path);
       }
     
-    shift_staggered_rational_poles(theory_pars,rat_appr,-1);
+    shift_staggered_rational_poles(theory,poles,-1);
     VERBOSITY_LV1_MASTER_PRINTF("Total time to perform rhmc step: %lg s\n",take_time()-start_time);
     
     return delta_action;

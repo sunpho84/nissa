@@ -331,6 +331,7 @@ MdResidue DEBUG_PRINTF("Found MdResidue\n");return TK_MD_RESIDUE;
 CheckReversibilityEach DEBUG_PRINTF("Found CheckReversibilityEach\n");return TK_CHECK_REVERSIBILITY_EACH;
 reversibility_check_data_path return TK_REVERSIBILITY_CHECK_DATA_PATH;
 reversibility_report_path return TK_REVERSIBILITY_REPORT_PATH;
+preserve_reversibility_check return TK_PRESERVE_REVERSIBILITY_CHECK;
 SinglePrecisionForce DEBUG_PRINTF("Found SinglePrecisionForce\n");return TK_SINGLE_PRECISION_FORCE;
 NSteps DEBUG_PRINTF("Found NSteps\n");return TK_NSTEPS;
 NSubsteps DEBUG_PRINTF("Found NSubsteps\n");return TK_NSUBSTEPS;
