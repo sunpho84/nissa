@@ -19,6 +19,7 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/momenta/momenta_evolve.cpp \
 	%D%/momenta/momenta_generation.cpp \
 	%D%/multipseudo/multipseudo_rhmc_step.cpp \
+	%D%/multipseudo/md_reversibility.cpp \
 	%D%/multipseudo/Omelyan_integrator.cpp \
 	%D%/multipseudo/quark_force.cpp \
 	%D%/multipseudo/set_expansions.cpp \
@@ -48,6 +49,7 @@ include_HEADERS+= \
 	%D%/momenta/momenta_evolve.hpp \
 	%D%/momenta/momenta_generation.hpp \
 	%D%/multipseudo/multipseudo_rhmc_step.hpp \
+	%D%/multipseudo/md_reversibility.hpp \
 	%D%/multipseudo/Omelyan_integrator.hpp \
 	%D%/multipseudo/quark_force.hpp \
 	%D%/multipseudo/set_expansions.hpp \

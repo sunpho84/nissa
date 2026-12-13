@@ -9,6 +9,20 @@
 
 namespace nissa
 {
+  std::vector<std::vector<pseudofermion_t>> allocate_pseudofermions(const theory_pars_t& theory,
+								  const std::vector<int>& counts)
+  {
+    std::vector<std::vector<pseudofermion_t>> pf(theory.nflavs());
+    for(int flavour=0;flavour<theory.nflavs();flavour++)
+      {
+	pf[flavour].resize(counts[flavour]);
+	for(auto& field : pf[flavour])
+	  field.create(theory.quarks[flavour].discretiz);
+      }
+    
+    return pf;
+  }
+  
   // Generate the pseudofermions in the root tm case
   void generate_root_tm_clov_pseudo_fermion(EvnField<spincolor>& pf,
 					    const EoField<quad_su3>& conf,

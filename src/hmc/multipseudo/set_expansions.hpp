@@ -6,6 +6,11 @@
 
 namespace nissa
 {
+  /// Add or remove the staggered mass-squared term from the rational poles
+  void shift_staggered_rational_poles(const theory_pars_t& theory,
+				    std::vector<rat_approx_t>& poles,
+				    const double sign);
+
   void set_expansions(std::vector<rat_approx_t>& rat_appr,
 		      EoField<quad_su3>& eo_conf,
 		      const theory_pars_t& theory_pars,

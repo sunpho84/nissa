@@ -1,138 +1,104 @@
 #ifdef HAVE_CONFIG_H
- #include "config.hpp"
+# include "config.hpp"
 #endif
 
-#include <string.h>
-#include <math.h>
-#include <vector>
+#include <optional>
 
-#include "base/bench.hpp"
-#include "base/debug.hpp"
-#include "base/vectors.hpp"
-#include "geometry/geometry_eo.hpp"
-#include "new_types/rat_approx.hpp"
-#include "operations/smearing/stout.hpp"
-#include "operations/su3_paths/clover_term.hpp"
+#include "hmc/fermions/pseudofermions_generation.hpp"
+#include "hmc/hmc.hpp"
+#include "hmc/momenta/momenta_generation.hpp"
 #include "operations/su3_paths/plaquette.hpp"
 #include "routines/ios.hpp"
 #include "routines/math_routines.hpp"
 
-#include "hmc/backfield.hpp"
-#include "hmc/hmc.hpp"
-#include "hmc/fermions/pseudofermions_generation.hpp"
-#include "hmc/momenta/momenta_generation.hpp"
-#include "hmc/multipseudo/Omelyan_integrator.hpp"
-#include "hmc/multipseudo/set_expansions.hpp"
-#include "hmc/multipseudo/theory_action.hpp"
-
+#include "Omelyan_integrator.hpp"
+#include "md_reversibility.hpp"
+#include "multipseudo_rhmc_step.hpp"
+#include "set_expansions.hpp"
+#include "theory_action.hpp"
 
 namespace nissa
 {
-  //in the ROOT_STAG the mass is passed through shift
-  namespace
+  void shift_staggered_rational_poles(const theory_pars_t& theory,
+				    std::vector<rat_approx_t>& poles,
+				    const double sign)
   {
-    const double shift_poles=1,shift_poles_back=-1;
-    void shift_all_ROOT_STAG_poles(theory_pars_t &theory_pars,
-				   std::vector<rat_approx_t> &rat_appr,
-				   const double& sign)
-    {
-      for(int iflav=0;iflav<theory_pars.nflavs();iflav++)
-	if(theory_pars.quarks[iflav].discretiz==ferm_discretiz::ROOT_STAG)
-	  for(int i=0;i<nappr_per_quark;i++)
-	    rat_appr[iflav*nappr_per_quark+i].shift_all_poles(sign*sqr(theory_pars.quarks[iflav].mass));
-    }
+    for(int flavour=0;flavour<theory.nflavs();flavour++)
+      if(theory.quarks[flavour].discretiz==ferm_discretiz::ROOT_STAG)
+	for(int i=0;i<nappr_per_quark;i++)
+	  poles[flavour*nappr_per_quark+i].shift_all_poles(sign*sqr(theory.quarks[flavour].mass));
   }
   
-  //perform a full hmc step and return the difference between final and original action
+  /// Perform a full RHMC step and return the change in Hamiltonian
   double multipseudo_rhmc_step(EoField<quad_su3>& out_conf,
 			       const EoField<quad_su3>& in_conf,
-			       theory_pars_t &theory_pars,
-			       hmc_evol_pars_t &simul_pars,
-			       std::vector<rat_approx_t> &rat_appr,
-			       const int itraj)
+			       theory_pars_t& theory_pars,
+			       hmc_evol_pars_t& simul_pars,
+			       std::vector<rat_approx_t>& rat_appr,
+			       const int itraj,
+			       const std::string& checkpoint_path)
   {
-    //header
     MASTER_PRINTF("Trajectory %d->%d\n",itraj,itraj+1);
     MASTER_PRINTF("-----------------------\n");
     
-    //take initial time
-    double hmc_time=-take_time();
-    
-    //allocate the momenta
+    const double start_time=take_time();
     EoField<quad_su3> H("H");
-    
     out_conf=in_conf;
+    auto pf=allocate_pseudofermions(theory_pars,simul_pars.npseudo_fs);
     
-    //allocate pseudo-fermions
-    std::vector<std::vector<pseudofermion_t>> pf(theory_pars.nflavs());
-    for(int iflav=0;iflav<theory_pars.nflavs();iflav++)
+    std::optional<EoField<quad_su3>> smeared;
+    if(theory_pars.fsmear_pars.nlevels()>0)
       {
-	int npf=simul_pars.npseudo_fs[iflav];
-	pf[iflav].resize(npf);
-	for(int ipf=0;ipf<npf;ipf++) pf[iflav][ipf].create(theory_pars.quarks[iflav].discretiz);
-      }
-    
-    const int nLevels=
-      theory_pars.fsmear_pars.nlevels();
-    
-    //if needed smear the configuration for pseudo-fermions, approx generation and action computation
-    //otherwise bind out_conf to sme_conf
-    EoField<quad_su3>* _sme_conf=
-      (nLevels>0)?(new EoField<quad_su3>("smeConf",WITH_HALO)):&out_conf;
-    EoField<quad_su3>& sme_conf=*_sme_conf;
-    
-    if(nLevels!=0)
-      {
-	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for pseudo-fermions generation and initial action computation\n");
-	theory_pars.fsmear_pars.smear(sme_conf,out_conf);
+	smeared.emplace("smeConf",WITH_HALO);
+	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for pseudofermion generation and initial action computation\n");
+	theory_pars.fsmear_pars.smear(*smeared,out_conf);
 	
 	VERBOSITY_LV2_MASTER_PRINTF("Original plaquette: %16.16lg\n",global_plaquette(out_conf));
-	VERBOSITY_LV2_MASTER_PRINTF("Smeared plaquette: %16.16lg\n",global_plaquette(sme_conf));
+	VERBOSITY_LV2_MASTER_PRINTF("Smeared plaquette: %16.16lg\n",global_plaquette(*smeared));
       }
     
-    //generate the appropriate expansion of rational approximations
+    auto& sme_conf=
+      smeared?*smeared:out_conf;
+    
     set_expansions(rat_appr,sme_conf,theory_pars,simul_pars);
+    shift_staggered_rational_poles(theory_pars,rat_appr,1);
     
-    //shift all the poles of the mass for staggered operator
-    shift_all_ROOT_STAG_poles(theory_pars,rat_appr,shift_poles);
-    
-    //generate all pseudofermions and momenta
-    double pf_action=generate_pseudofermions(pf,sme_conf,theory_pars,simul_pars,rat_appr);
+    const double pf_action=generate_pseudofermions(pf,sme_conf,theory_pars,simul_pars,rat_appr);
     generate_hmc_momenta(H);
     
-    //compute initial action
     const double init_action=
       full_theory_action(out_conf,sme_conf,H,pf,theory_pars,simul_pars,rat_appr,pf_action);
     VERBOSITY_LV2_MASTER_PRINTF("Initial action: %lg\n",init_action);
     
-    //evolve
-    Omelyan_integrator(H,out_conf,pf,theory_pars,simul_pars,rat_appr);
+    double delta_action;
     
-    //if needed, resmear the conf
-    if(const fsmear_pars_t& fs=theory_pars.fsmear_pars;fs.nlevels()!=0)
+    // Defer the Metropolis decision until the backward pass has completed
+    if(not checkpoint_path.empty())
       {
-	VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for final action computation\n");
-	fs.smear(sme_conf,out_conf);
+	smeared.reset();
+	evolve_and_write_reversibility_checkpoint(out_conf,H,pf,theory_pars,simul_pars,
+						  rat_appr,itraj+1,init_action,checkpoint_path);
+	delta_action=0.0;
+      }
+    else
+      {
+	Omelyan_integrator(H,out_conf,pf,theory_pars,simul_pars,rat_appr);
+	
+	if(smeared)
+	  {
+	    VERBOSITY_LV2_MASTER_PRINTF("Smearing the links for final action computation\n");
+	    theory_pars.fsmear_pars.smear(sme_conf,out_conf);
+	  }
+	
+	const double final_action=
+	  full_theory_action(out_conf,sme_conf,H,pf,theory_pars,simul_pars,rat_appr);
+	VERBOSITY_LV2_MASTER_PRINTF("Final action: %lg\n",final_action);
+	delta_action=final_action-init_action;
       }
     
-    //compute final action
-    double final_action=
-      full_theory_action(out_conf,sme_conf,H,pf,theory_pars,simul_pars,rat_appr);
-    VERBOSITY_LV2_MASTER_PRINTF("Final action: %lg\n",final_action);
+    shift_staggered_rational_poles(theory_pars,rat_appr,-1);
+    VERBOSITY_LV1_MASTER_PRINTF("Total time to perform rhmc step: %lg s\n",take_time()-start_time);
     
-    //compute the diff
-    double diff_action=final_action-init_action;
-    
-    //shift back all the poles of the mass for staggered operator
-    shift_all_ROOT_STAG_poles(theory_pars,rat_appr,shift_poles_back);
-    
-    //take time
-    hmc_time+=take_time();
-    VERBOSITY_LV1_MASTER_PRINTF("Total time to perform rhmc step: %lg s\n",hmc_time);
-    
-    if(nLevels>0)
-      delete _sme_conf;
-    
-    return diff_action;
+    return delta_action;
   }
 }

@@ -5,6 +5,10 @@
 
 namespace nissa
 {
+  /// Allocate the requested pseudofermion fields for each flavour
+  std::vector<std::vector<pseudofermion_t>> allocate_pseudofermions(const theory_pars_t& theory,
+								  const std::vector<int>& counts);
+
   double generate_pseudofermions(std::vector<std::vector<pseudofermion_t>>& pf,
 				 EoField<quad_su3>& conf,
 				 const theory_pars_t& theory_pars,

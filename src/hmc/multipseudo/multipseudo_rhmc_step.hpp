@@ -24,6 +24,12 @@ namespace nissa
     
     /// Interval between reversibility checkpoints, with zero disabling the diagnostic
     int check_reversibility_each{100};
+
+    /// Path of the pending forward trajectory data
+    std::string reversibility_check_data_path{"reversibility_check.dat"};
+
+    /// Path of the append-only reversibility report
+    std::string reversibility_report_path{"reversibility_report.txt"};
     
     /// Solve the staggered force systems in single precision with double-precision verification and cleanup
     bool single_precision_force{false};
@@ -53,7 +59,9 @@ namespace nissa
 	  if(full||traj_length!=def_traj_length()) os<<" TrajLength\t=\t"<<traj_length<<"\n";
 	  if(full||pf_action_residue!=def_pf_action_residue()) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
 	  if(full||md_residue!=def_md_residue()) os<<" MdResidue\t=\t"<<md_residue<<"\n";
-	  if(full or check_reversibility_each) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
+	  if(full or check_reversibility_each!=100) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
+	  if(full or reversibility_check_data_path!="reversibility_check.dat") os<<" reversibility_check_data_path\t=\t\""<<reversibility_check_data_path<<"\"\n";
+	  if(full or reversibility_report_path!="reversibility_report.txt") os<<" reversibility_report_path\t=\t\""<<reversibility_report_path<<"\"\n";
 	  if(full or single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
 	  if(full||nmd_steps!=def_nmd_steps()) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
 	  if(full||ngauge_substeps!=def_ngauge_substeps()) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
@@ -78,7 +86,9 @@ namespace nissa
 	traj_length!=def_traj_length()||
 	pf_action_residue!=def_pf_action_residue()||
 	md_residue!=def_md_residue()||
-	check_reversibility_each||
+	check_reversibility_each!=100||
+	reversibility_check_data_path!="reversibility_check.dat"||
+	reversibility_report_path!="reversibility_report.txt"||
 	single_precision_force||
 	nmd_steps!=def_nmd_steps()||
 	ngauge_substeps!=def_ngauge_substeps();
@@ -279,12 +289,6 @@ namespace nissa
 			       const int itraj,
 			       const std::string& checkpointPath={});
 
-  /// Load and reverse a saved MD trajectory, reporting field and Hamiltonian differences
-  void replay_md_reversibility(EoField<quad_su3>& initialConf,
-			       EoField<quad_su3>& endpointConf,
-			       theory_pars_t& theory,
-			       const hmc_evol_pars_t& settings,
-			       const std::string& path);
 }
 
 #endif
