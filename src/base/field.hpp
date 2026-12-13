@@ -1765,10 +1765,12 @@ namespace nissa
 #undef PROVIDE_SELFOP
     
 #define PROVIDE_SELF_SCALOP(OP)						\
-    EoField& operator OP ## =(const Fund& oth)				\
+    EoField& operator OP ## =(const Fund oth)				\
     {									\
-      evenPart OP ## =oth.evenPart;					\
-      oddPart OP ## =oth.oddPart;					\
+      evenPart OP ## =oth;						\
+      oddPart OP ## =oth;						\
+									\
+      return *this;							\
     }
     
     PROVIDE_SELF_SCALOP(*);
