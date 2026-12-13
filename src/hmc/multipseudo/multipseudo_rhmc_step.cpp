@@ -2,10 +2,11 @@
 # include "config.hpp"
 #endif
 
+#include <optional>
+
 #include "hmc/fermions/pseudofermions_generation.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_generation.hpp"
-#include "operations/su3_paths/plaquette.hpp"
 #include "routines/ios.hpp"
 #include "routines/math_routines.hpp"
 
@@ -29,18 +30,19 @@ namespace nissa
   
   namespace
   {
-    /// Generate the trajectory source fields or load the pending backward test
+    /// Prepare a forward trajectory and compute its initial action, or load a backward check
     double start_rhmc_trajectory(MdReversibilityState& state,
 				 EoField<quad_su3>& out_conf,
 				 const EoField<quad_su3>& in_conf,
 				 EoField<quad_su3>& H,
 				 std::vector<std::vector<pseudofermion_t>>& pf,
+				 std::optional<EoField<quad_su3>>& smeared,
 				 theory_pars_t& theory,
 				 hmc_evol_pars_t& settings,
 				 std::vector<rat_approx_t>& poles,
 				 const bool reversibility_check_in_progress)
     {
-      double pf_action=-1;
+      double initial_action=0;
       pf=allocate_pseudofermions(theory,settings.npseudo_fs);
       if(reversibility_check_in_progress)
 	{
@@ -50,15 +52,19 @@ namespace nissa
       else
 	{
 	  out_conf=in_conf;
-	  EoField<quad_su3> smeared("trajectory startup gauge field",WITH_HALO);
-	  theory.fsmear_pars.smear(smeared,out_conf);
-	  set_expansions(poles,smeared,theory,settings);
+	  // Pseudofermion generation temporarily applies phases to its gauge field
+	  smeared.emplace("trajectory action gauge field",WITH_HALO);
+	  theory.fsmear_pars.smear(*smeared,out_conf);
+	  
+	  auto& fermion_conf=*smeared;
+	  set_expansions(poles,fermion_conf,theory,settings);
 	  shift_staggered_rational_poles(theory,poles,1);
-	  pf_action=generate_pseudofermions(pf,smeared,theory,settings,poles);
+	  const double pf_action=generate_pseudofermions(pf,fermion_conf,theory,settings,poles);
 	  generate_hmc_momenta(H);
+	  initial_action=full_theory_action(out_conf,fermion_conf,H,pf,theory,settings,poles,pf_action);
 	}
       
-      return pf_action;
+      return initial_action;
     }
   }
   
@@ -79,33 +85,26 @@ namespace nissa
     MdReversibilityState check;
     EoField<quad_su3> H("H");
     std::vector<std::vector<pseudofermion_t>> pf;
-    const double pf_action=start_rhmc_trajectory(check,out_conf,in_conf,H,pf,theory,settings,
-					       poles,reversibility_check_in_progress);
+    std::optional<EoField<quad_su3>> smeared;
+    const double initial_action=
+      start_rhmc_trajectory(check,out_conf,in_conf,H,pf,smeared,theory,settings,
+			    poles,reversibility_check_in_progress);
     
-    EoField<quad_su3> smeared("trajectory action gauge field",WITH_HALO);
-    double initial_action=0;
-    if(not reversibility_check_in_progress)
-      {
-	theory.fsmear_pars.smear(smeared,out_conf);
-	initial_action=full_theory_action(out_conf,smeared,H,pf,theory,settings,poles,pf_action);
-      }
-    else
+    if(reversibility_check_in_progress)
       H*=-1.0;
     
     Omelyan_integrator(H,out_conf,pf,theory,settings,poles);
     
     double delta_action=0;
     if(reversibility_check_in_progress)
-      {
-	finish_reversibility_check(check,out_conf,itraj,
-				  settings.reversibility_check_data_path,
-				  settings.reversibility_report_path,
-				  settings.preserve_reversibility_check);
-      }
+      finish_reversibility_check(check,out_conf,itraj,
+				 settings.reversibility_check_data_path,
+				 settings.reversibility_report_path,
+				 settings.preserve_reversibility_check);
     else
       {
-	theory.fsmear_pars.smear(smeared,out_conf);
-	const double final_action=full_theory_action(out_conf,smeared,H,pf,theory,settings,poles);
+	theory.fsmear_pars.smear(*smeared,out_conf);
+	const double final_action=full_theory_action(out_conf,*smeared,H,pf,theory,settings,poles);
 	delta_action=final_action-initial_action;
 	
 	if(not staged_checkpoint_path.empty())
