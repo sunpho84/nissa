@@ -108,12 +108,15 @@ namespace nissa
   void ILDG_File_write_record_header(ILDG_File &file,
 				     const ILDG_header &header_to_write);
   
-  /// Define the remapping from the layout having in each rank a
-  /// consecutive block of data holding a consecutive piece of ildg
-  /// data to canonical lx
-  inline std::pair<int,int> index_from_ILDG_remapping(const int& iloc_ILDG)
+  /// Map a consecutive piece of a full or parity record back to local field sites
+  template <FieldCoverage FC=FULL_SPACE>
+  inline std::pair<int,int64_t> index_from_ILDG_remapping(const int64_t iloc_ILDG)
   {
-    int iglb_ILDG=rank*locVol+iloc_ILDG;
+    FieldSizes<FC>::assertHasDefinedCoverage();
+    int64_t iglb_ILDG=rank*FieldSizes<FC>::nSites()+iloc_ILDG;
+    
+    if constexpr(FC!=FULL_SPACE)
+      iglb_ILDG*=2;
     
     //find global coords in ildg ordering
     Coords xto;
@@ -124,24 +127,61 @@ namespace nissa
 	iglb_ILDG/=glbSize[nu];
       }
     
-    return getLoclxAndRankOfCoords(xto);
+    if constexpr(FC!=FULL_SPACE)
+      {
+	// Each pair contains one site of either parity; advance to its second site if needed
+	bool carry=glb_coord_parity(xto)!=FC;
+	for(int mu=NDIM-1;mu>=0 and carry;mu--)
+	  {
+	    const int nu=scidacMapping[mu];
+	    xto[nu]++;
+	    carry=xto[nu]==glbSize[nu];
+	    if(carry)
+	      xto[nu]=0;
+	  }
+      }
+    
+    auto destination=getLoclxAndRankOfCoords(xto);
+    if constexpr(FC!=FULL_SPACE)
+      destination.second/=2;
+    
+    return destination;
   }
   
-  /// Defines the reampping from lx in order to have in each rank a
-  /// consecutive block of data holding a consecutive piece of ildg
-  /// data
-  inline std::pair<int,int> index_to_ILDG_remapping(const int& iloc_lx)
+  /// Default binary record type, keeping NISSA parity extensions outside the reserved ildg namespace
+  template <FieldCoverage FC>
+  constexpr const char* binary_field_record_name()
   {
-    //find global index in ildg transposed ordering
-    int iglb_ILDG=0;
+    static_assert(FC==FULL_SPACE or FC==EVEN_SITES or FC==ODD_SITES);
+    
+    if constexpr(FC==FULL_SPACE)
+      return "ildg-binary-data";
+    else if constexpr(FC==EVEN_SITES)
+      return "nissa-binary-even-data";
+    else
+      return "nissa-binary-odd-data";
+  }
+  
+  /// Map covered sites to consecutive pieces of the global ILDG site order
+  /// Parity records omit the other parity, so each consecutive site pair occupies one slot
+  template <FieldCoverage FC=FULL_SPACE>
+  inline std::pair<int,int64_t> index_to_ILDG_remapping(const int64_t site)
+  {
+    FieldSizes<FC>::assertHasDefinedCoverage();
+    
+    int64_t iglb_ILDG=0;
     for(int mu=0;mu<NDIM;mu++)
       {
 	const int nu=scidacMapping[mu];
-	iglb_ILDG=iglb_ILDG*glbSize[nu]+glbCoordOfLoclx[iloc_lx][nu];
+	iglb_ILDG=iglb_ILDG*glbSize[nu]+FieldSizes<FC>::glbCoord(site,nu);
       }
     
-    const int irank_ILDG=iglb_ILDG/locVol;
-    const int iloc_ILDG=iglb_ILDG%locVol;
+    if constexpr(FC!=FULL_SPACE)
+      iglb_ILDG/=2;
+    
+    const int64_t nsites=FieldSizes<FC>::nSites();
+    const int irank_ILDG=iglb_ILDG/nsites;
+    const int64_t iloc_ILDG=iglb_ILDG%nsites;
     
     return {irank_ILDG,iloc_ILDG};
   }
@@ -160,18 +200,23 @@ namespace nissa
     constexpr uint64_t nBytesPerSite=
       nrealsPerSite*sizeof(typename L::Fund);
     
+    constexpr FieldCoverage coverage=L::fieldCoverage;
+    FieldSizes<coverage>::assertHasDefinedCoverage();
+    const int64_t nsites=in.nSites();
+    
     /// Computes the length of the data to be written
     const uint64_t data_length=
-      nBytesPerSite*glbVol;
+      nBytesPerSite*nsites*nranks;
     
     /// Temporary buffer with CPU spacetime layout
-    LxField<typename L::Comps,SpaceTimeLayout::CPU> temp("temp");
+    Field<typename L::Comps,coverage,SpaceTimeLayout::CPU> temp("temp");
+    decltype(auto) readable=in.template getSurelyReadableOn<defaultMemorySpace>();
     
     //reorder data to the appropriate place
-    vector_remap_t(locVol,index_to_ILDG_remapping).
+    vector_remap_t(nsites,index_to_ILDG_remapping<coverage>).
       remap(temp.template getPtr<defaultMemorySpace>(),
-	    in.template getSurelyWithSpaceTimeLayout<SpaceTimeLayout::CPU>().template getPtr<defaultMemorySpace>(),
-	    data_length/glbVol);
+	    readable.template getSurelyWithSpaceTimeLayout<SpaceTimeLayout::CPU>().template getPtr<defaultMemorySpace>(),
+	    nBytesPerSite);
     
     FOR_EACH_SITE_DEG_OF_FIELD(temp,
 			       CAPTURE(TO_WRITE(temp)),
@@ -279,8 +324,11 @@ namespace nissa
   };
   
   /// Read the data according to ILDG mapping
-  template <typename T>
-  void ILDG_File_read_ildg_data_all(LxField<T>& out,
+  template <typename T,
+	    FieldCoverage FC,
+	    SpaceTimeLayout STL,
+	    MemorySpace MS>
+  void ILDG_File_read_ildg_data_all(Field<T,FC,STL,MS>& out,
 				    ILDG_File &file,
 				    const ILDG_header &header)
   {
@@ -298,7 +346,7 @@ namespace nissa
     ILDG_File_set_position(file,new_pos,SEEK_SET);
     
     // Allocated buffer on CPU with the CPU layout
-    LxField<T,SpaceTimeLayout::CPU,MemorySpace::CPU> buf("buf");
+    Field<T,FC,SpaceTimeLayout::CPU,MemorySpace::CPU> buf("buf");
     
     // Take not of the initial read time
     const double beg=
@@ -323,32 +371,30 @@ namespace nissa
     /// Incapsulates the action of remapping, which is carried out on the default memory space
     auto act=
       [&bufOnDefaultMemorySpace,
-       rem=vector_remap_t(locVol,index_from_ILDG_remapping),
+       rem=vector_remap_t(out.nSites(),index_from_ILDG_remapping<FC>),
        &header](auto& f)
       {
 	rem.remap(f.template getPtr<defaultMemorySpace>(),
 		  bufOnDefaultMemorySpace.template getPtr<defaultMemorySpace>(),
-		  header.data_length/glbVol);
+		  header.data_length/(FieldSizes<FC>::nSites()*nranks));
       };
     
-    if constexpr(defaultSpaceTimeLayout==SpaceTimeLayout::CPU)
+    if constexpr(STL==SpaceTimeLayout::CPU and MS==defaultMemorySpace)
       act(out);
     else
       {
-	LxField<T,SpaceTimeLayout::CPU> tmp("tmp");
+	Field<T,FC,SpaceTimeLayout::CPU> tmp("tmp");
 	act(tmp);
 	out=tmp;
       }
       
-      FOR_EACH_SITE_DEG_OF_FIELD(out,
-				 CAPTURE(TO_WRITE(out)),
-				 site,
-				 iDeg,
-				 {
-				   fixToNativeEndianness<BigEndian>(out(site,iDeg));
-				 });
+    PAR_ON_MEMORY_SPACE(MS,0,out.nSites(),CAPTURE(TO_WRITE(out)),site,
+    {
+      for(int iDeg=0;iDeg<Field<T,FC,STL,MS>::nInternalDegs;iDeg++)
+	fixToNativeEndianness<BigEndian>(out(site,iDeg));
+    });
       
-      VERBOSITY_LV3_MASTER_PRINTF("ildg data record read: %lu bytes\n",header.data_length);
+    VERBOSITY_LV3_MASTER_PRINTF("ildg data record read: %lu bytes\n",header.data_length);
   }
 }
 

@@ -40,28 +40,31 @@ namespace nissa
     }
   };
   
-  /// Computes the ildg checksum
+  /// Compute the checksum using the site's position in the stored full or parity record
   template <typename L>
   Checksum ildgChecksum(const L& field)
   {
     using ChecksumCArr=
       uint32_t[2];
     
-    LxField<ChecksumCArr> buff("buff");
+    constexpr FieldCoverage coverage=L::fieldCoverage;
+    FieldSizes<coverage>::assertHasDefinedCoverage();
+    Field<ChecksumCArr,coverage> buff("buff");
+    decltype(auto) readable=field.template getSurelyReadableOn<defaultMemorySpace>();
     
-    PAR(0,locVol,
+    PAR(0,field.nSites(),
 	CAPTURE(TO_WRITE(buff),
-		TO_READ(field)),
+		field=readable.getReadable()),
 	ivol,
 	{
-	  const Coords X=
-	    glbCoordOfLoclx[ivol];
-	  
-	  uint32_t ildg_ivol=X[0];
+	  uint64_t ildg_ivol=L::glbCoord(ivol,0);
 	  for(int mu=NDIM-1;mu>0;mu--)
-	    ildg_ivol=ildg_ivol*glbSize[mu]+X[mu];
+	    ildg_ivol=ildg_ivol*glbSize[mu]+L::glbCoord(ivol,mu);
 	  
-	  const uint32_t crc_rank[2]=
+	  if constexpr(coverage!=FULL_SPACE)
+	    ildg_ivol/=2;
+	  
+	  const uint64_t crc_rank[2]=
 	    {ildg_ivol%29,ildg_ivol%31};
 	  
 	  uint32_t crc=0xffffffffL;
@@ -82,7 +85,7 @@ namespace nissa
 	  
 	  for(int i=0;i<2;i++)
 	    buff[ivol][i]=
-	      crc<<crc_rank[i]|crc>>(32-crc_rank[i]);
+	      crc<<crc_rank[i]|crc>>((32-crc_rank[i])%32);
 	});
     
     ChecksumCArr check;

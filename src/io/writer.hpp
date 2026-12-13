@@ -14,10 +14,11 @@
 
 namespace nissa
 {
+  /// Write a full or fixed-parity field and its checksum, choosing the default record type by coverage
   template <typename T>
   void write_real_vector(ILDG_File &file,
 			 const T& in,
-			 const char* header_message,
+			 const char* header_message=binary_field_record_name<T::fieldCoverage>(),
 			 const ILDG_message* mess=nullptr)
   {
     /// Take initial time
@@ -41,13 +42,13 @@ namespace nissa
     VERBOSITY_LV2_MASTER_PRINTF("Time elapsed in writing: %f s\n",take_time()-time);
   }
   
-  /// Write both parities as a lattice field using a reusable LX buffer
+  /// Write both parities as a lattice field
   template <typename T>
   void write_real_vector(ILDG_File& file,
 			 const EoField<T>& field,
-			 LxField<T>& work,
 			 const char* record)
   {
+    LxField<T> work("EO field output");
     paste_eo_parts_into_lx_vector(work,field);
     write_real_vector(file,work,record);
   }
@@ -56,7 +57,7 @@ namespace nissa
   template <typename T>
   void write_real_vector(const std::string& path,
 			 const T& data,
-			 const char* header_message,
+			 const char* header_message=binary_field_record_name<T::fieldCoverage>(),
 			 ILDG_message* mess=nullptr)
   {
     //Open the file

@@ -12,20 +12,24 @@
 
 namespace nissa
 {
-  template <typename T>
-  void read_real_vector(LxField<T>& out,
+  /// Read and verify a full or fixed-parity field with the record's stored scalar precision
+  template <typename T,
+	    FieldCoverage FC,
+	    SpaceTimeLayout STL,
+	    MemorySpace MS>
+  void read_real_vector(Field<T,FC,STL,MS>& out,
 			ILDG_File file,
 			ILDG_header header,
 			ILDG_message* mess=nullptr)
   {
-    //check the size of the data block
-    constexpr int nreals_per_site=
-      LxField<T>::nInternalDegs;
+    using F=
+      Field<T,FC,STL,MS>;
+    F::assertHasDefinedCoverage();
+    const uint64_t expected_bytes=
+      out.nSites()*nranks*F::nInternalDegs*sizeof(typename F::Fund);
     
-    if(const uint64_t nbytes_per_site_read=header.data_length/glbVol;
-       nbytes_per_site_read>nreals_per_site*sizeof(double))
-      CRASH("Opsss! The file contain %lu bytes per site and it is supposed to contain not more than %lu!",
-	    nbytes_per_site_read,nreals_per_site*sizeof(double));
+    if(header.data_length!=expected_bytes)
+      CRASH("Field record contains %lu bytes, expected %lu",header.data_length,expected_bytes);
     
     ILDG_File_read_ildg_data_all(out,file,header);
     
@@ -52,10 +56,13 @@ namespace nissa
   }
   
   /// Read a named lattice field from the current position in an open ILDG file
-  template <typename T>
-  void read_real_vector(LxField<T>& out,
+  template <typename T,
+	    FieldCoverage FC,
+	    SpaceTimeLayout STL,
+	    MemorySpace MS>
+  void read_real_vector(Field<T,FC,STL,MS>& out,
 			ILDG_File& file,
-			const char *record_name,
+			const char *record_name=binary_field_record_name<FC>(),
 			ILDG_message *mess=nullptr)
   {
     //Search the record
@@ -66,22 +73,25 @@ namespace nissa
     read_real_vector(out,file,header,mess);
   }
   
-  /// Read a named lattice field into both parities using a reusable LX buffer
+  /// Read a named lattice field into both parities
   template <typename T>
   void read_real_vector(EoField<T>& out,
-			LxField<T>& work,
 			ILDG_File& file,
 			const char* record)
   {
+    LxField<T> work("EO field input");
     read_real_vector(work,file,record);
     split_lx_vector_into_eo_parts(out,work);
   }
   
   /// Open, read and close an ILDG file containing a named lattice field
-  template <typename T>
-  void read_real_vector(LxField<T>& out,
+  template <typename T,
+	    FieldCoverage FC,
+	    SpaceTimeLayout STL,
+	    MemorySpace MS>
+  void read_real_vector(Field<T,FC,STL,MS>& out,
 			const std::string& path,
-			const char* record,
+			const char* record=binary_field_record_name<FC>(),
 			ILDG_message* mess=nullptr)
   {
     ILDG_File file=ILDG_File_open_for_read(path);
