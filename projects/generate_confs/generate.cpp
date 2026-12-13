@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include <nissa.hpp>
+#include "hmc/multipseudo/md_reversibility.hpp"
 #include "driver.hpp"
 
 using namespace nissa;
@@ -20,6 +21,8 @@ CUDA_MANAGED EoField<quad_su3>* conf;
 //all infos
 driver_t *drv;
 std::vector<rat_approx_t> rat_appr;
+
+bool reversibility_check_in_progress=false;
 
 //traj
 double init_time,max_traj_time=0;
@@ -177,7 +180,10 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   int nflavs=drv->sea_theory().nflavs();
   if(nflavs==0) init_sweeper(drv->sea_theory().gauge_action_name);
   
-  //load conf or generate it
+  const auto& settings=drv->hmc_evol_pars;
+  reversibility_check_in_progress=fileExists(settings.reversibility_check_data_path);
+  
+  // Load the running configuration and recover its random state normally
   if(fileExists(drv->conf_pars.path))
     {
       MASTER_PRINTF("File %s found, loading\n",drv->conf_pars.path.c_str());
@@ -291,38 +297,46 @@ void close_simulation()
   delete drv;
 }
 
+/// Apply the RHMC acceptance rule and install an accepted proposal
+int test_rhmc_proposal(const double delta_action,
+		       const bool skip_metropolis)
+{
+  MASTER_PRINTF("Diff action: %lg, ",delta_action);
+  int accepted=metro_test(delta_action);
+  if(skip_metropolis)
+    {
+      accepted=1;
+      MASTER_PRINTF("(no test performed) ");
+    }
+  
+  if(accepted)
+    {
+      MASTER_PRINTF("accepted.\n");
+      *conf=*new_conf;
+    }
+  else
+    MASTER_PRINTF("rejected.\n");
+  
+  return accepted;
+}
+
 //generate a new conf (or, keep old one)
-int generate_new_conf(int itraj)
+int generate_new_conf(const int itraj,
+		      std::string& staged_checkpoint_path)
 {
   int acc;
   
   //if not quenched
   if(drv->sea_theory().nflavs()!=0 or drv->sea_theory().topotential_pars.flag!=0 or drv->force_unquenched)
     {
-      //find if needed to perform test
-      int perform_test=(itraj>=drv->hmc_evol_pars.skip_mtest_ntraj);
+      auto& settings=drv->hmc_evol_pars;
+      const int each=settings.check_reversibility_each;
+      if(each>0 and (itraj+1)%each==0)
+	staged_checkpoint_path=settings.reversibility_check_data_path+".tmp";
       
-      //integrare and compute difference of action
-      const double diff_act=multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),drv->hmc_evol_pars,rat_appr,itraj);
-      
-      //perform the test in any case
-      MASTER_PRINTF("Diff action: %lg, ",diff_act);
-      acc=metro_test(diff_act);
-      
-      //if not needed override
-      if(not perform_test)
-	{
-	  acc=1;
-	  MASTER_PRINTF("(no test performed) ");
-	}
-      
-      //copy conf if accepted
-      if(acc)
-	{
-	  MASTER_PRINTF("accepted.\n");
-	  *conf=*new_conf;
-	}
-      else MASTER_PRINTF("rejected.\n");
+      const double diff_act=
+	multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,false,staged_checkpoint_path);
+      acc=test_rhmc_proposal(diff_act,itraj<settings.skip_mtest_ntraj);
       
       //store the topological charge if needed
       drv->sea_theory().topotential_pars.store_if_needed(*conf,itraj);
@@ -560,8 +574,9 @@ void increase_max_time_per_traj(double init_traj_time)
 //check if we have enough time to make another conf
 bool enough_time()
 {
-  //if no traj performed assume yes
-  if(ntraj_prod==0) return true;
+  //If no timing estimate is available, assume there’s time.
+  if(max_traj_time==0)
+    return true;
   
   //compute the number of trajectory that can be run
   double remaining_time=broadcast(drv->walltime-(take_time()-init_time));
@@ -594,7 +609,7 @@ bool check_if_continue()
     }
   
   //check if all traj performed
-  bool finished_all_traj=(itraj>=drv->hmc_evol_pars.ntraj_tot);
+  bool finished_all_traj=not reversibility_check_in_progress and itraj>=drv->hmc_evol_pars.ntraj_tot;
   if(finished_all_traj)
     {
       VERBOSITY_LV1_MASTER_PRINTF("Requested trajectory %d, perfomed %d, closing\n",drv->hmc_evol_pars.ntraj_tot,itraj);
@@ -1594,39 +1609,50 @@ void test_xQinv_eex()
 
 /////////////////////////////////////////////////////////////////
 
-//run the program for "production" mode
+/// Run forward production trajectories and pending backward checks
 void run_program_for_production()
 {
-  //evolve for the required number of traj
   ntraj_prod=0;
+  auto& settings=drv->hmc_evol_pars;
   MASTER_PRINTF("\n");
   while(check_if_continue())
     {
-      double init_traj_time=take_time();
-      
-      // 1) produce new conf
-      int acc=1;
-      if(drv->hmc_evol_pars.ntraj_tot!=0)
+      const double init_traj_time=take_time();
+      if(reversibility_check_in_progress)
 	{
-	  acc=generate_new_conf(itraj);
-	  ntraj_prod++;
-	  itraj++;
+	  if(conf_created)
+	    CRASH("The running configuration is required to recover the trajectory and rational approximations");
+	  
+	  multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,true);
+	  reversibility_check_in_progress=false;
 	}
-      
-      // 2) measure
-      measurements(*new_conf,*conf,itraj,acc,drv->sea_theory().gauge_action_name);
-      
-      // 3) increment id and write conf
-      if(drv->conf_pars.store_running and (itraj%drv->conf_pars.store_running==0)) write_conf(drv->conf_pars.path,*conf);
-      
-      // 4) if conf is multiple of drv->conf_pars.store_each copy it
-      store_conf_if_necessary();
-      
-      // 5) spacing between output
-      MASTER_PRINTF("\n");
-      
-      //surely now we have created conf
-      conf_created=0;
+      else
+	{
+	  std::string staged_checkpoint_path;
+	  int acc=1;
+	  if(settings.ntraj_tot!=0)
+	    {
+	      acc=generate_new_conf(itraj,staged_checkpoint_path);
+	      ntraj_prod++;
+	      itraj++;
+	    }
+	  
+	  measurements(*new_conf,*conf,itraj,acc,drv->sea_theory().gauge_action_name);
+	  const bool staged_check=not staged_checkpoint_path.empty();
+	  if(staged_check or (drv->conf_pars.store_running and itraj%drv->conf_pars.store_running==0))
+	    write_conf(drv->conf_pars.path,*conf);
+	  
+	  store_conf_if_necessary();
+	  
+	  if(staged_check)
+	    {
+	      mv(settings.reversibility_check_data_path,staged_checkpoint_path);
+	      reversibility_check_in_progress=true;
+	    }
+	  
+	  MASTER_PRINTF("\n");
+	  conf_created=0;
+	}
       
       increase_max_time_per_traj(init_traj_time);
     }
@@ -1680,8 +1706,10 @@ void in_main(int narg,char **arg)
   
   ///////////////////////////////////////
   
-  if(drv->run_mode==driver_t::EVOLUTION_MODE) run_program_for_production();
-  else                                        run_program_for_analysis();
+  if(drv->run_mode==driver_t::EVOLUTION_MODE)
+    run_program_for_production();
+  else
+    run_program_for_analysis();
   
   /////////////////////////////////////// timings /////////////////////////////////
   

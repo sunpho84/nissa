@@ -26,6 +26,10 @@ __top_builddir__bin_generate_SOURCES=%D%/generate.cpp $(generate_parser_sources)
 __top_builddir__bin_generate_LDADD=$(LDADD)
 __top_builddir__bin_generate_LDFLAGS=$(LDFLAGS)
 
+check_PROGRAMS+= $(top_builddir)/bin/smearing_force_validate
+__top_builddir__bin_smearing_force_validate_SOURCES=$(top_srcdir)/test/projects/generate/smearing_force.cpp $(generate_parser_sources)
+__top_builddir__bin_smearing_force_validate_LDADD=$(LDADD)
+
 # __top_builddir__bin_generate_quenched_SOURCES=%D%/generate_quenched.cpp
 # __top_builddir__bin_generate_quenched_LDADD=$(LDADD)
 # __top_builddir__bin_generate_quenched_LDFLAGS=$(LDFLAGS)
