@@ -662,6 +662,13 @@ namespace nissa
       return fptr->edgesAreValid();
     }
     
+    /// Return a readable view or copy on the requested memory space
+    template <MemorySpace Dest>
+    decltype(auto) getSurelyReadableOn() const
+    {
+      return fptr->template getSurelyReadableOn<Dest>();
+    }
+    
     /// Returns the same or a copy if not with the given spacetime layout
     template <SpaceTimeLayout Dest>
     decltype(auto) getSurelyWithSpaceTimeLayout() const
