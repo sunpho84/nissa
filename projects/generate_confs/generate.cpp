@@ -1693,6 +1693,22 @@ void print_stat(const char* what,
     }
 }
 
+/// Report staggered operator and multishift CG work for one field precision
+template <typename Fund>
+void print_solver_stats()
+{
+  constexpr size_t bits=8*sizeof(Fund);
+  const auto& op=staggeredOperatorTiming<Fund>;
+  const auto& cgm=cgmTiming<Fund>;
+  print_stat(combine("apply FP%zu staggered operator",bits).c_str(),op.seconds,op.calls,1158*locVolh);
+  print_stat(combine("FP%zu cgm invert (overhead)",bits).c_str(),cgm.overhead.seconds,cgm.overhead.calls);
+  
+  if(cgm.overhead.calls>0)
+    for(size_t phase=0;phase<cgm.phases.size();phase++)
+      print_stat(combine("FP%zu cgm invert (overhead%zu)",bits,phase+1).c_str(),
+		 cgm.phases[phase],cgm.overhead.calls);
+}
+
 void in_main(int narg,char **arg)
 {
   //check argument
@@ -1710,15 +1726,12 @@ void in_main(int narg,char **arg)
   
   /////////////////////////////////////// timings /////////////////////////////////
   
-  print_stat("apply non vectorized staggered operator",portable_stD_app_time,nportable_stD_app,1158*locVolh);
-  print_stat("cgm invert (overhead)",cgm_inv_over_time,ncgm_inv);
-  print_stat("cgm invert (overhead1)",cgm_inv_over_time1,ncgm_inv);
-  print_stat("cgm invert (overhead2)",cgm_inv_over_time2,ncgm_inv);
-  print_stat("cgm invert (overhead3)",cgm_inv_over_time3,ncgm_inv);
-  print_stat("cgm invert (overhead4)",cgm_inv_over_time4,ncgm_inv);
-  print_stat("cgm invert (overhead5)",cgm_inv_over_time5,ncgm_inv);
-  print_stat("cgm invert (overhead6)",cgm_inv_over_time6,ncgm_inv);
+  print_solver_stats<float>();
+  print_solver_stats<double>();
   print_stat("cg invert (overhead)",cg_inv_over_time,ncg_inv);
+  print_stat("mixed force FP32 solve and conversion",mixedForceTiming.provisional.seconds,mixedForceTiming.provisional.calls);
+  print_stat("mixed force FP64 verification and workspace",mixedForceTiming.verification.seconds,mixedForceTiming.verification.calls);
+  print_stat("mixed force FP64 correction",mixedForceTiming.correction.seconds,mixedForceTiming.correction.calls);
   print_stat("stout smearing",stout_time,nstout);
   print_stat("stout remapping",stout_remap_time,nstout_remap);
   print_stat("hex smearing",hex_time,nhex);

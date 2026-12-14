@@ -5,6 +5,8 @@
 # include "config.hpp"
 #endif
 
+#include <array>
+
 #include "new_types/su3.hpp"
 
 namespace nissa
@@ -14,17 +16,51 @@ namespace nissa
   
   inline double tot_comm_time{};
   inline int ntot_comm{};
+  /// Count and elapsed time for one timed operation
+  struct OperationTiming
+  {
+    /// Number of invocations
+    int calls{0};
+    
+    /// Cumulative elapsed seconds
+    double seconds{0};
+  };
+  
+  /// Multishift CG time outside operator applications, grouped by field precision
+  struct CgmTiming
+  {
+    /// Solver invocations and total overhead
+    OperationTiming overhead;
+    
+    /// Cumulative times for the six timed parts of the iteration
+    std::array<double,6> phases{};
+  };
+  
+  template <typename Fund>
+  inline CgmTiming cgmTiming;
+  
+  template <typename Fund>
+  inline OperationTiming staggeredOperatorTiming;
+  
+  /// Total CGM overhead across precisions for existing callers
   inline double cgm_inv_over_time{};
-  inline double cgm_inv_over_time1{};
-  inline double cgm_inv_over_time2{};
-  inline double cgm_inv_over_time3{};
-  inline double cgm_inv_over_time4{};
-  inline double cgm_inv_over_time5{};
-  inline double cgm_inv_over_time6{};
   inline double cg_inv_over_time{};
-  inline int ncgm_inv,ncg_inv{};
-  inline double portable_stD_app_time{};
-  inline int nportable_stD_app{};
+  inline int ncg_inv{};
+  
+  /// Timings for the three stages of the mixed precision force solve
+  struct MixedForceTiming
+  {
+    /// Provisional solve and field conversion
+    OperationTiming provisional;
+    
+    /// FP64 residual checks and workspace
+    OperationTiming verification;
+    
+    /// FP64 correction, counted per corrected pole
+    OperationTiming correction;
+  };
+  
+  inline MixedForceTiming mixedForceTiming;
   inline int nstout{};
   inline double stout_time{};
   inline int nhex{};

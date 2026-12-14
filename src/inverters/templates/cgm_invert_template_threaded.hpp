@@ -21,8 +21,9 @@ namespace nissa
   {
     using Fund=typename T::Fund;
     
-    ncgm_inv++;
-    cgm_inv_over_time-=take_time();
+    auto& timing=cgmTiming<Fund>;
+    timing.overhead.calls++;
+    double overhead=-take_time();
     
     const size_t nShift=
       shifts.size();
@@ -109,15 +110,15 @@ namespace nissa
 	    WARNING("reimplement%s\n","async communications");//CGM_FINISH_COMMUNICATING_BORDERS(p);
 	  }
 	
-	cgm_inv_over_time+=take_time();
+	overhead+=take_time();
 	f(s,0.0,p);
-	cgm_inv_over_time-=take_time();
+	overhead-=take_time();
 	
 	//     -pap=(p,s)=(p,Ap)
-	cgm_inv_over_time1-=take_time();
+	timing.phases[0]-=take_time();
 	const double pap=
 	  p.template realPartOfScalarProdWith<double>(s);
-	cgm_inv_over_time1+=take_time();
+	timing.phases[0]+=take_time();
 	
 #ifdef CGM_DEBUG
 	if constexpr(decltype(buf)::memorySpace==MemorySpace::CPU)
@@ -152,7 +153,7 @@ namespace nissa
 					    "zfs: %16.16lg, betas: %16.16lg\n",
 					    ishift,shifts[ishift],zas[ishift],zps[ishift],zfs[ishift],betas[ishift]);
 #endif
-		cgm_inv_over_time2-=take_time();
+		timing.phases[1]-=take_time();
 		FOR_EACH_SITE_DEG_OF_FIELD(r,
 					   CAPTURE(sol=sol[ishift].getWritable(),
 						   psi=ps[ishift].getReadable(),
@@ -161,14 +162,14 @@ namespace nissa
 					   {
 					     sol(i,iD)-=beta*psi(i,iD);
 					   });
-		cgm_inv_over_time2+=take_time();
+		timing.phases[1]+=take_time();
 	      }
 	  }
 	
 	//     calculate
 	//     -r'=r+betaa*s=r+beta*Ap
 	//     -rfrf=(r',r')
-	cgm_inv_over_time3-=take_time();
+	timing.phases[2]-=take_time();
 	FOR_EACH_SITE_DEG_OF_FIELD(r,
 				   CAPTURE(TO_READ(s),
 					   beta=static_cast<Fund>(betaa),
@@ -177,11 +178,11 @@ namespace nissa
 				   {
 				     r(i,iD)+=s(i,iD)*beta;
 				   });
-	cgm_inv_over_time3+=take_time();
+	timing.phases[2]+=take_time();
 	
-	cgm_inv_over_time4-=take_time();
+	timing.phases[3]-=take_time();
 	rfrf=r.template norm2<double>();
-	cgm_inv_over_time4+=take_time();
+	timing.phases[3]+=take_time();
 	
 #ifdef CGM_DEBUG
 	VERBOSITY_LV3_MASTER_PRINTF("rfrf: %16.16lg\n",rfrf);
@@ -191,7 +192,7 @@ namespace nissa
 	alpha=rfrf/rr;
 	
 	//     calculate p'=r'+p*alpha
-	cgm_inv_over_time5-=take_time();
+	timing.phases[4]-=take_time();
 	FOR_EACH_SITE_DEG_OF_FIELD(r,
 				   CAPTURE(TO_READ(r),
 					   alpha=static_cast<Fund>(alpha),
@@ -200,7 +201,7 @@ namespace nissa
 				   {
 				     p(i,iD)=r(i,iD)+p(i,iD)*alpha;
 				   });
-	cgm_inv_over_time5+=take_time();
+	timing.phases[4]+=take_time();
 	
 	//start the communications of the border
 	(void)asyncWarning;
@@ -218,7 +219,7 @@ namespace nissa
 #ifdef CGM_DEBUG
 		VERBOSITY_LV3_MASTER_PRINTF("ishift %ld alpha: %16.16lg\n",ishift,alphas[ishift]);
 #endif
-		cgm_inv_over_time6-=take_time();
+		timing.phases[5]-=take_time();
 		FOR_EACH_SITE_DEG_OF_FIELD(r,
 					   CAPTURE(psi=ps[ishift].getWritable(),
 						   TO_READ(r),
@@ -228,7 +229,7 @@ namespace nissa
 					   {
 					     psi(i,iD)=r(i,iD)*zfs+psi(i,iD)*alpha;
 					   });
-		cgm_inv_over_time6+=take_time();
+		timing.phases[5]+=take_time();
 		
 		// shift z
 		zps[ishift]=zas[ishift];
@@ -294,13 +295,13 @@ namespace nissa
     if(final_iter==niter_max)
       CRASH("exit without converging");
     
-    cgm_inv_over_time+=take_time();
+    overhead+=take_time();
     
-    MASTER_PRINTF("overhead 1 %lg s\n",cgm_inv_over_time1/ncgm_inv);
-    MASTER_PRINTF("overhead 2 %lg s\n",cgm_inv_over_time2/ncgm_inv);
-    MASTER_PRINTF("overhead 3 %lg s\n",cgm_inv_over_time3/ncgm_inv);
-    MASTER_PRINTF("overhead 4 %lg s\n",cgm_inv_over_time4/ncgm_inv);
-    MASTER_PRINTF("overhead 5 %lg s\n",cgm_inv_over_time5/ncgm_inv);
-    MASTER_PRINTF("overhead 6 %lg s\n",cgm_inv_over_time6/ncgm_inv);
+    timing.overhead.seconds+=overhead;
+    cgm_inv_over_time+=overhead;
+    
+    for(size_t phase=0;phase<timing.phases.size();phase++)
+      MASTER_PRINTF("FP%zu CGM overhead %zu: %.6f s per solve\n",
+                    8*sizeof(Fund),phase+1,timing.phases[phase]/timing.overhead.calls);
   }
 }

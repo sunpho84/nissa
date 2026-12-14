@@ -135,11 +135,21 @@ namespace nissa
 	    const double refinementStart=take_time();
 	    const auto report=
 	      refine_stD2ee_m2_cgm_portable(solutions,conf,poles,maxIterations,residue,source);
-	    [[maybe_unused]] const double end=take_time();
+	    const double end=take_time();
+	    const double provisionalTime=refinementStart-start;
+	    const double verificationTime=end-refinementStart-report.correctionTime;
+	    
+	    mixedForceTiming.provisional.calls++;
+	    mixedForceTiming.provisional.seconds+=provisionalTime;
+	    mixedForceTiming.verification.calls++;
+	    mixedForceTiming.verification.seconds+=verificationTime;
+	    mixedForceTiming.correction.calls+=report.corrected;
+	    mixedForceTiming.correction.seconds+=report.correctionTime;
+	    
 	    VERBOSITY_LV2_MASTER_PRINTF("Single-precision force solve: %zu poles, %d corrected in double, max squared relative residue %.8g (target %.8g)\n",
 					poles.size(),report.corrected,report.maxResidue,residue);
 	    VERBOSITY_LV2_MASTER_PRINTF("Force solve time: %.6f s total, %.6f s FP32 solve and conversion, %.6f s FP64 verification and workspace, %.6f s FP64 correction\n",
-					end-start,refinementStart-start,end-refinementStart-report.correctionTime,report.correctionTime);
+					end-start,provisionalTime,verificationTime,report.correctionTime);
 	  }
 	else
 	  inv_stD2ee_m2_cgm_portable_double(solutions,conf,poles,maxIterations,residue,source);

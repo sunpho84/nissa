@@ -135,7 +135,8 @@ namespace nissa
   {
     //check arguments
     if(out==in)   CRASH("out==in!");
-    START_TIMING(portable_stD_app_time,nportable_stD_app);
+    auto& timing=staggeredOperatorTiming<F>;
+    START_TIMING(timing.seconds,timing.calls);
     
     conf.updateHalo();
     in.updateHalo();
@@ -222,7 +223,7 @@ namespace nissa
 	    });
       }
     
-    STOP_TIMING(portable_stD_app_time);
+    STOP_TIMING(timing.seconds);
   }
   
   /// Functor needed to find the call to apply_stD2ee_m2 with specific conf and temp
