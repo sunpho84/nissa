@@ -85,7 +85,8 @@ namespace nissa
 	      // Solve A times the correction = A*x-b, then subtract it from x
 	      EvnField<color> correction("staggered solution correction",WITH_HALO);
 	      const std::optional<EvnField<color>> guess;
-	      inv_stD2ee_m2_cg(correction,guess,conf,pole,maxIterations,0.25*residue/trueResidue,residual);
+	      const double correctionResidue=0.8*residue/trueResidue;
+	      inv_stD2ee_m2_cg(correction,guess,conf,pole,maxIterations,correctionResidue,residual);
 	      sol-=correction;
 	      trueResidue=computeResidue();
 	      corrected++;
