@@ -578,15 +578,12 @@ bool enough_time()
   if(max_traj_time==0)
     return true;
   
-  //compute the number of trajectory that can be run
-  double remaining_time=broadcast(drv->walltime-(take_time()-init_time));
-  VERBOSITY_LV2_MASTER_PRINTF("Remaining time: %2.2lg s, max time per trajectory, needed so far: %2.2lg s\n",remaining_time,max_traj_time);
-  int ntraj_poss=floor(remaining_time/max_traj_time);
-  int nmin_traj_req=2;
-  VERBOSITY_LV2_MASTER_PRINTF("Would allow to produce: %d trajectories in the worst case (stopping when <=%d)\n",ntraj_poss,nmin_traj_req);
+  const double remaining_time=broadcast(drv->walltime-(take_time()-init_time));
+  const bool can_continue=remaining_time>=max_traj_time;
+  VERBOSITY_LV2_MASTER_PRINTF("Remaining walltime: %.6f s, longest measured step: %.6f s (%s)\n",
+			      remaining_time,max_traj_time,can_continue?"continuing":"stopping");
   
-  //check if we have enough time to make another traj
-  return (ntraj_poss>=nmin_traj_req);
+  return can_continue;
 }
 
 //check that we fulfill all condition to go on

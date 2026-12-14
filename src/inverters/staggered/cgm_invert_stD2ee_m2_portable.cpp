@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
-#include <utility>
 
 #include "dirac_operators/stD/dirac_operator_stD.hpp"
 #include "inverters/staggered/cg_invert_stD2ee_m2.hpp"
@@ -55,8 +54,21 @@ namespace nissa
 	solutions[i]=singleSolutions[i];
     }
     
-    /// Verify and correct in FP64, returning the correction count and maximum squared residual
-    std::pair<int,double> refine_stD2ee_m2_cgm_portable(std::vector<EvnField<color>>& solutions,
+    /// Diagnostics from checking and correcting the FP32 solutions in FP64
+    struct RefinementReport
+    {
+      /// Number of poles requiring correction
+      int corrected{0};
+      
+      /// Largest squared relative residual after refinement
+      double maxResidue{0};
+      
+      /// Time spent preparing, solving and applying the corrections
+      double correctionTime{0};
+    };
+    
+    /// Verify and correct the shifted systems using the original FP64 operator
+    RefinementReport refine_stD2ee_m2_cgm_portable(std::vector<EvnField<color>>& solutions,
 						       const EoField<quad_su3>& conf,
 						       const std::vector<double>& poles,
 						       const int maxIterations,
@@ -66,8 +78,7 @@ namespace nissa
       const double sourceNorm2=source.norm2();
       EvnField<color> residual("staggered true residual");
       OddField<color> temp("staggered operator temporary",WITH_HALO);
-      int corrected=0;
-      double maxResidue=0;
+      RefinementReport report;
       for(size_t i=0;i<poles.size();i++)
 	{
 	  const double pole=poles[i];
@@ -82,24 +93,26 @@ namespace nissa
 	  double trueResidue=computeResidue();
 	  if(trueResidue>residue and std::isfinite(trueResidue))
 	    {
+	      const double start=take_time();
 	      // Solve A times the correction = A*x-b, then subtract it from x
 	      EvnField<color> correction("staggered solution correction",WITH_HALO);
 	      const std::optional<EvnField<color>> guess;
 	      const double correctionResidue=0.8*residue/trueResidue;
 	      inv_stD2ee_m2_cg(correction,guess,conf,pole,maxIterations,correctionResidue,residual);
 	      sol-=correction;
+	      report.correctionTime+=take_time()-start;
 	      trueResidue=computeResidue();
-	      corrected++;
+	      report.corrected++;
 	    }
 	  
 	  if(not std::isfinite(trueResidue) or trueResidue>residue)
 	    CRASH("Staggered CGM pole %zu (%lg) has squared relative residue %lg, target %lg",
 		  i,pole,trueResidue,residue);
 	  
-	  maxResidue=std::max(maxResidue,trueResidue);
+	  report.maxResidue=std::max(report.maxResidue,trueResidue);
 	}
       
-      return {corrected,maxResidue};
+      return report;
     }
   }
   
@@ -119,10 +132,14 @@ namespace nissa
 	  {
 	    const double start=take_time();
 	    inv_stD2ee_m2_cgm_portable_single(solutions,conf,poles,maxIterations,residue,source);
-	    const auto [corrected,maxResidue]=
+	    const double refinementStart=take_time();
+	    const auto report=
 	      refine_stD2ee_m2_cgm_portable(solutions,conf,poles,maxIterations,residue,source);
-	    VERBOSITY_LV2_MASTER_PRINTF("Single-precision force solve: %zu poles, %d corrected in double, max squared relative residue %lg (target %lg), %lg s\n",
-					poles.size(),corrected,maxResidue,residue,take_time()-start);
+	    [[maybe_unused]] const double end=take_time();
+	    VERBOSITY_LV2_MASTER_PRINTF("Single-precision force solve: %zu poles, %d corrected in double, max squared relative residue %.8g (target %.8g)\n",
+					poles.size(),report.corrected,report.maxResidue,residue);
+	    VERBOSITY_LV2_MASTER_PRINTF("Force solve time: %.6f s total, %.6f s FP32 solve and conversion, %.6f s FP64 verification and workspace, %.6f s FP64 correction\n",
+					end-start,refinementStart-start,end-refinementStart-report.correctionTime,report.correctionTime);
 	  }
 	else
 	  inv_stD2ee_m2_cgm_portable_double(solutions,conf,poles,maxIterations,residue,source);
