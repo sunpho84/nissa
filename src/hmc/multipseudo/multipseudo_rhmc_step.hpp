@@ -63,9 +63,9 @@ namespace nissa
 	  if(full||pf_action_residue!=def_pf_action_residue()) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
 	  if(full||md_residue!=def_md_residue()) os<<" MdResidue\t=\t"<<md_residue<<"\n";
 	  if(full or check_reversibility_each!=100) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
-	  if(full or reversibility_check_data_path!="reversibility_check.dat") os<<" reversibility_check_data_path\t=\t\""<<reversibility_check_data_path<<"\"\n";
-	  if(full or reversibility_report_path!="reversibility_report.txt") os<<" reversibility_report_path\t=\t\""<<reversibility_report_path<<"\"\n";
-	  if(full or preserve_reversibility_check) os<<" preserve_reversibility_check\t=\t"<<preserve_reversibility_check<<"\n";
+	  if(full or reversibility_check_data_path!="reversibility_check.dat") os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
+	  if(full or reversibility_report_path!="reversibility_report.txt") os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
+	  if(full or preserve_reversibility_check) os<<" PreserveReversibilityCheck\t=\t"<<preserve_reversibility_check<<"\n";
 	  if(full or single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
 	  if(full||nmd_steps!=def_nmd_steps()) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
 	  if(full||ngauge_substeps!=def_ngauge_substeps()) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
