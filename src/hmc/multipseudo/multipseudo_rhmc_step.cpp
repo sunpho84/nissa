@@ -107,14 +107,14 @@ namespace nissa
     if(reversibility_check_in_progress and check.nsteps>0)
       integration_settings.nmd_steps=check.nsteps;
     
-    const int each=settings.force_diagnostics_each;
+    const int each=settings.diagnostics_force_each;
     const bool measure=not reversibility_check_in_progress and each>0 and (itraj+1)%each==0;
     ForceDiagnostics diagnostics;
     Omelyan_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
     
     if(measure)
       {
-        FILE* report=open_file(settings.force_diagnostics_path,"a");
+        FILE* report=open_file(settings.diagnostics_force_path,"a");
         const double nlinks=static_cast<double>(glbVol)*NDIM;
         diagnostics.gauge.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"gauge",nlinks);
         diagnostics.fermion.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"fermion",nlinks);

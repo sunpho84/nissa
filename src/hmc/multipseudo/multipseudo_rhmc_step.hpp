@@ -30,16 +30,22 @@ namespace nissa
     int diagnostics_force_each{0};
     
     /// Append-only force diagnostic report
-    std::string diagnostics_force_path{"force_diagnostics.txt"};
+    std::string diagnostics_force_path{diagnostics_force_path_default};
+    
+    static constexpr const char* diagnostics_force_path_default="diagnostics_force.txt";
     
     /// Interval between reversibility checkpoints, with zero disabling the diagnostic
     int check_reversibility_each{100};
     
     /// Path of the pending forward trajectory data
-    std::string reversibility_check_data_path{"reversibility_check.dat"};
+    std::string reversibility_check_data_path{reversibility_check_data_path_default};
+    
+    static constexpr const char* reversibility_check_data_path_default{"reversibility_check.dat"};
     
     /// Path of the append-only reversibility report
-    std::string reversibility_report_path{"reversibility_report.txt"};
+    std::string reversibility_report_path{reversibility_report_path_default};
+    
+    static constexpr const char* reversibility_report_path_default{"reversibility_report.txt"};
     
     /// Archive completed reversibility checkpoints with the trajectory number
     bool preserve_reversibility_check{false};
@@ -98,7 +104,7 @@ namespace nissa
     {
       return
 	step_tuning.is_nonstandard() or
-        diagnostics_force_each!=0 or diagnostics_force_path!="force_diagnostics.txt" or
+        diagnostics_force_each!=0 or diagnostics_force_path!=diagnostics_force_path_default or
         id_sea_theory!=def_id_sea_theory()||
 	ntraj_tot!=def_ntraj_tot()||
 	skip_mtest_ntraj!=def_skip_mtest_ntraj()||
@@ -106,8 +112,8 @@ namespace nissa
 	pf_action_residue!=def_pf_action_residue()||
 	md_residue!=def_md_residue()||
 	check_reversibility_each!=100||
-	reversibility_check_data_path!="reversibility_check.dat"||
-	reversibility_report_path!="reversibility_report.txt"||
+	reversibility_check_data_path!=reversibility_report_path_default||
+	reversibility_report_path!=reversibility_report_path_default||
 	preserve_reversibility_check||
 	single_precision_force||
 	nmd_steps!=def_nmd_steps()||
