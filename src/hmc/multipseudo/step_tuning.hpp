@@ -53,7 +53,7 @@ namespace nissa
     /// Report whether any input parameter differs from its default
     bool is_nonstandard() const
     {
-      const StepTuning defaults;
+      const StepTuning defaults{};
       
       return
         after!=defaults.after or
@@ -68,7 +68,7 @@ namespace nissa
     /// Print changed input parameters, or every parameter when full is requested
     std::string get_str(const bool full=false) const
     {
-      const StepTuning defaults;
+      const StepTuning defaults{};
       std::ostringstream out;
       if(full or after!=defaults.after)
         out<<" TuneStepsAfter = "<<after<<"\n";
