@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <limits>
 #include <sstream>
 
@@ -34,6 +35,9 @@ namespace nissa
     /// Largest multiplicative adjustment in either direction
     double maxFactor{1.2};
     
+    /// Append-only human-readable tuning history
+    std::string reportPath{"step_tuning_report.txt"};
+    
     /// Samples accumulated at the current step count
     int samples{0};
     
@@ -62,7 +66,8 @@ namespace nissa
         blockSize!=defaults.blockSize or
         damping!=defaults.damping or
         tolerance!=defaults.tolerance or
-        maxFactor!=defaults.maxFactor;
+        maxFactor!=defaults.maxFactor or
+        reportPath!=defaults.reportPath;
     }
     
     /// Print changed input parameters, or every parameter when full is requested
@@ -71,25 +76,28 @@ namespace nissa
       const StepTuning defaults{};
       std::ostringstream out;
       if(full or after!=defaults.after)
-        out<<" TuneStepsAfter = "<<after<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsAfter"<<" = "<<after<<"\n";
       
       if(full or until!=defaults.until)
-        out<<" TuneStepsUntil = "<<until<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsUntil"<<" = "<<until<<"\n";
       
       if(full or target!=defaults.target)
-        out<<" TuneStepsTarget = "<<target<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsTarget"<<" = "<<target<<"\n";
       
       if(full or blockSize!=defaults.blockSize)
-        out<<" TuneStepsBlockSize = "<<blockSize<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsBlockSize"<<" = "<<blockSize<<"\n";
       
       if(full or damping!=defaults.damping)
-        out<<" TuneStepsDamping = "<<damping<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsDamping"<<" = "<<damping<<"\n";
       
       if(full or tolerance!=defaults.tolerance)
-        out<<" TuneStepsTolerance = "<<tolerance<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsTolerance"<<" = "<<tolerance<<"\n";
       
       if(full or maxFactor!=defaults.maxFactor)
-        out<<" TuneStepsMaxFactor = "<<maxFactor<<"\n";
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsMaxFactor"<<" = "<<maxFactor<<"\n";
+      
+      if(full or reportPath!=defaults.reportPath)
+        out<<" "<<std::left<<std::setw(22)<<"TuneStepsReportPath"<<" = \""<<reportPath<<"\"\n";
       
       return out.str();
     }
@@ -142,8 +150,13 @@ namespace nissa
               const double next=std::clamp(std::round(steps*factor),1.0,
                                           double(std::numeric_limits<int>::max()));
               steps=static_cast<int>(next);
-              MASTER_PRINTF("Step tuning after trajectory %d: mean acceptance %.6f, target %.6f, NSteps %d -> %d\n",
-                            trajectory,acceptance,target,previous,steps);
+              const std::string message=
+                combine("Step tuning after trajectory %d: mean acceptance %.6f, target %.6f, NSteps %d -> %d\n",
+                        trajectory,acceptance,target,previous,steps);
+              MASTER_PRINTF("%s",message.c_str());
+              FILE* report=open_file(reportPath,"a");
+              master_fprintf(report,"%s",message.c_str());
+              close_file(report);
               samples=0;
               probabilitySum=0;
             }
@@ -152,7 +165,12 @@ namespace nissa
             {
               samples=0;
               probabilitySum=0;
-              MASTER_PRINTF("Step tuning finished at trajectory %d: NSteps %d\n",trajectory,steps);
+              const std::string message=
+                combine("Step tuning finished at trajectory %d: NSteps %d\n",trajectory,steps);
+              MASTER_PRINTF("%s",message.c_str());
+              FILE* report=open_file(reportPath,"a");
+              master_fprintf(report,"%s",message.c_str());
+              close_file(report);
             }
         }
     }
