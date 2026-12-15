@@ -66,7 +66,8 @@ namespace nissa
   void Omelyan_pure_gauge_evolver_lx_conf(LxField<quad_su3>& H,
 					  LxField<quad_su3>& lx_conf,
 					  const theory_pars_t& theory_pars,
-					  const hmc_evol_pars_t& simul)
+					  const hmc_evol_pars_t& simul,
+					  ForceStatistics* statistics)
   {
     //macro step or micro step
     const double dt=simul.traj_length/simul.nmd_steps/simul.ngauge_substeps/2,
@@ -78,7 +79,7 @@ namespace nissa
       theory_pars.topotential_pars;
     
     //     Compute H(t+lambda*dt) i.e. v1=v(t)+a[r(t)]*lambda*dt (first half step)
-    evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,ldt,aux_F);
+    evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,ldt,aux_F,statistics);
     if(topars.flag and TOPO_EVOLUTION==TOPO_MICRO)
       evolve_lx_momenta_with_topological_force(H,lx_conf,topars,ldt,aux_F);
     
@@ -96,13 +97,13 @@ namespace nissa
 	//     Compute U(t+dt/2) i.e. r1=r(t)+v1*dt/2
 	evolve_lx_conf_with_momenta(lx_conf,H,dth);
 	//     Compute H(t+(1-2*lambda)*dt) i.e. v2=v1+a[r1]*(1-2*lambda)*dt
-	evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,uml2dt,aux_F);
+	evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,uml2dt,aux_F,statistics);
 	if(topars.flag and TOPO_EVOLUTION==TOPO_MICRO)
 	  evolve_lx_momenta_with_topological_force(H,lx_conf,topars,uml2dt,aux_F);
 	//     Compute U(t+dt/2) i.e. r(t+dt)=r1+v2*dt/2
 	evolve_lx_conf_with_momenta(lx_conf,H,dth);
 	//     Compute H(t+dt) i.e. v(t+dt)=v2+a[r(t+dt)]*lambda*dt (at last step) or *2*lambda*dt
-	evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,last_dt,aux_F);
+	evolve_momenta_with_pure_gauge_force(H,lx_conf,theory_pars,last_dt,aux_F,statistics);
 	if(topars.flag and TOPO_EVOLUTION==TOPO_MICRO)
 	  evolve_lx_momenta_with_topological_force(H,lx_conf,topars,last_dt,aux_F);
 	
@@ -115,7 +116,8 @@ namespace nissa
   void Omelyan_pure_gauge_evolver_eo_conf(EoField<quad_su3>& H_eo,
 					  EoField<quad_su3>& conf_eo,
 					  theory_pars_t& theory_pars,
-					  hmc_evol_pars_t& simul)
+					  hmc_evol_pars_t& simul,
+					  ForceStatistics* statistics)
   {
     LxField<quad_su3> H_lx("H_lx");
     LxField<quad_su3> conf_lx("conf_lx",WITH_HALO_EDGES);
@@ -123,7 +125,7 @@ namespace nissa
     paste_eo_parts_into_lx_vector(H_lx,H_eo);
     paste_eo_parts_into_lx_vector(conf_lx,conf_eo);
     
-    Omelyan_pure_gauge_evolver_lx_conf(H_lx,conf_lx,theory_pars,simul);
+    Omelyan_pure_gauge_evolver_lx_conf(H_lx,conf_lx,theory_pars,simul,statistics);
     
     split_lx_vector_into_eo_parts(H_eo,H_lx);
     split_lx_vector_into_eo_parts(conf_eo,conf_lx);
@@ -138,7 +140,8 @@ namespace nissa
 				       theory_pars_t& theory_pars,
 				       hmc_evol_pars_t& simul_pars,
 				       std::vector<rat_approx_t>& rat_appr,
-				       const double& dt)
+				       const double& dt,
+				       ForceDiagnostics* diagnostics)
   {
     VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with quark force, dt=%lg\n",dt);
     
@@ -146,7 +149,16 @@ namespace nissa
     EoField<quad_su3> F("F");
     
     //compute the force
+    auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
+    const double start=statistics?take_time():0;
     compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
+    if(statistics)
+      {
+        const double finish=take_time();
+        const double norm2=F.norm2();
+        statistics->add(norm2,finish-start,take_time()-finish);
+        diagnostics->pair();
+      }
     
     //#define DEBUG_FORCE
     
@@ -245,7 +257,8 @@ namespace nissa
 			  std::vector<std::vector<pseudofermion_t>>& pf,
 			  theory_pars_t& theory_pars,
 			  hmc_evol_pars_t& simul_pars,
-			  std::vector<rat_approx_t>& rat_appr)
+			  std::vector<rat_approx_t>& rat_appr,
+			  ForceDiagnostics* diagnostics)
   {
     int nsteps=simul_pars.nmd_steps;
     if(nsteps)
@@ -256,7 +269,7 @@ namespace nissa
 	topotential_pars_t tp=theory_pars.topotential_pars;
 	
 	//     Compute H(t+lambda*dt) i.e. v1=v(t)+a[r(t)]*lambda*dt (first half step)
-	evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,ldt);
+	evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,ldt,diagnostics);
 	if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,ldt);
 	
 	//         Main loop
@@ -267,12 +280,12 @@ namespace nissa
 	    //decide if last step is final or not
 	    double last_dt=(istep==(nsteps-1)) ? ldt : l2dt;
 	    
-	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars);
-	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,uml2dt);
+	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,diagnostics?&diagnostics->gauge:nullptr);
+	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,uml2dt,diagnostics);
 	    if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,uml2dt);
 	    
-	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars);
-	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,last_dt);
+	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,diagnostics?&diagnostics->gauge:nullptr);
+	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,last_dt,diagnostics);
 	    if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,last_dt);
 	  }
 	

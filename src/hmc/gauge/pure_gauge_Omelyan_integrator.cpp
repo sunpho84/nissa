@@ -1,5 +1,5 @@
 #ifdef HAVE_CONFIG_H
- #include "config.hpp"
+# include "config.hpp"
 #endif
 
 #include "base/vectors.hpp"
@@ -36,11 +36,19 @@ namespace nissa
 					    const LxField<quad_su3>& conf,
 					    const theory_pars_t& theory_pars,
 					    const double& dt,
-					    LxField<quad_su3>& F)
+					    LxField<quad_su3>& F,
+					    ForceStatistics* statistics)
   {
     VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with pure gauge force, dt=%lg\n",dt);
     
+    const double start=statistics?take_time():0;
     compute_gluonic_force_lx_conf(F,conf,theory_pars);
+    if(statistics)
+      {
+        const double finish=take_time();
+        const double norm2=F.norm2();
+        statistics->add(norm2,finish-start,take_time()-finish);
+      }
     
     //evolve
     evolve_lx_momenta_with_force(H,F,dt);

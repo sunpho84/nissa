@@ -49,6 +49,7 @@ include_HEADERS+= \
 	%D%/momenta/momenta_evolve.hpp \
 	%D%/momenta/momenta_generation.hpp \
 	%D%/multipseudo/multipseudo_rhmc_step.hpp \
+	%D%/multipseudo/force_diagnostics.hpp \
 	%D%/multipseudo/step_tuning.hpp \
 	%D%/multipseudo/md_reversibility.hpp \
 	%D%/multipseudo/Omelyan_integrator.hpp \

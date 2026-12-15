@@ -2,6 +2,7 @@
 #define _PURE_GAUGE_OMELYAN_INTEGRATOR_HPP
 
 #include "hmc/theory_pars.hpp"
+#include "hmc/multipseudo/force_diagnostics.hpp"
 
 namespace nissa
 {
@@ -77,7 +78,8 @@ namespace nissa
 					    const LxField<quad_su3>& conf,
 					    const theory_pars_t& theory_pars,
 					    const double& dt,
-					    LxField<quad_su3>& F);
+					    LxField<quad_su3>& F,
+					    ForceStatistics* statistics=nullptr);
   
   void Omelyan_pure_gauge_evolver(quad_su3 *H,quad_su3 *conf,theory_pars_t *theory_pars,pure_gauge_evol_pars_t *simul);
 }

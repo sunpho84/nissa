@@ -26,6 +26,12 @@ namespace nissa
     /// Acceptance controller and partial block state
     StepTuning step_tuning;
     
+    /// Forward trajectory cadence for force fluctuation diagnostics, zero disables
+    int force_diagnostics_each{0};
+    
+    /// Append-only force diagnostic report
+    std::string force_diagnostics_path{"force_diagnostics.txt"};
+    
     /// Interval between reversibility checkpoints, with zero disabling the diagnostic
     int check_reversibility_each{100};
 
@@ -61,6 +67,8 @@ namespace nissa
 	{
 	  os<<"Evolution\n";
 	  os<<step_tuning.get_str(full);
+          if(full or force_diagnostics_each!=0) os<<" ForceDiagnosticsEach\t=\t"<<force_diagnostics_each<<"\n";
+          if(full or force_diagnostics_path!="force_diagnostics.txt") os<<" ForceDiagnosticsPath\t=\t\""<<force_diagnostics_path<<"\"\n";
 	  if(full||id_sea_theory!=def_id_sea_theory()) os<<" IdSeaTheory\t=\t"<<id_sea_theory<<"\n";
 	  if(full||ntraj_tot!=def_ntraj_tot()) os<<" NTrajTot\t=\t"<<ntraj_tot<<"\n";
 	  if(full||skip_mtest_ntraj!=def_skip_mtest_ntraj()) os<<" SkipMetro\t=\t"<<skip_mtest_ntraj<<"\n";
@@ -90,6 +98,7 @@ namespace nissa
     {
       return
 	step_tuning.is_nonstandard() or
+        force_diagnostics_each!=0 or force_diagnostics_path!="force_diagnostics.txt" or
         id_sea_theory!=def_id_sea_theory()||
 	ntraj_tot!=def_ntraj_tot()||
 	skip_mtest_ntraj!=def_skip_mtest_ntraj()||
