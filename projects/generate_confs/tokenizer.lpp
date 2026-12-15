@@ -341,7 +341,7 @@ TuneStepsBlockSize return TK_TUNE_STEPS_BLOCKSIZE;
 TuneStepsDamping return TK_TUNE_STEPS_DAMPING;
 TuneStepsTolerance return TK_TUNE_STEPS_TOLERANCE;
 TuneStepsMaxFactor return TK_TUNE_STEPS_MAXFACTOR;
-DiagnosticsForceEach return TK_DIAGNOSTICS_FOCE_EACH;
+DiagnosticsForceEach return TK_DIAGNOSTICS_FORCE_EACH;
 DiagnosticForcePath return TK_DIAGNOSTICS_FORCE_PATH;
 NSteps DEBUG_PRINTF("Found NSteps\n");return TK_NSTEPS;
 NSubsteps DEBUG_PRINTF("Found NSubsteps\n");return TK_NSUBSTEPS;
