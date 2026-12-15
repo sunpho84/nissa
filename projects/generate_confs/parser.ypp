@@ -335,6 +335,13 @@
 %token TK_REVERSIBILITY_REPORT_PATH
 %token TK_PRESERVE_REVERSIBILITY_CHECK
 %token TK_SINGLE_PRECISION_FORCE
+%token TK_TUNE_STEPS_AFTER
+%token TK_TUNE_STEPS_UNTIL
+%token TK_TUNE_STEPS_TARGET
+%token TK_TUNE_STEPS_BLOCKSIZE
+%token TK_TUNE_STEPS_DAMPING
+%token TK_TUNE_STEPS_TOLERANCE
+%token TK_TUNE_STEPS_MAXFACTOR
 %token TK_NSUBSTEPS
 %token TK_NPSEUDO_FERMS
 %token TK_NHB_HITS
@@ -782,6 +789,13 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_REVERSIBILITY_REPORT_PATH '=' text {driver->hmc_evol_pars.reversibility_report_path=*$4;delete $4;}
                   | global_evolve_pars TK_PRESERVE_REVERSIBILITY_CHECK '=' int_numb {driver->hmc_evol_pars.preserve_reversibility_check=$4;}
                   | global_evolve_pars TK_SINGLE_PRECISION_FORCE '=' int_numb {driver->hmc_evol_pars.single_precision_force=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_AFTER '=' int_numb {driver->hmc_evol_pars.step_tuning.after=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_UNTIL '=' int_numb {driver->hmc_evol_pars.step_tuning.until=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_TARGET '=' double_numb {driver->hmc_evol_pars.step_tuning.target=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_BLOCKSIZE '=' int_numb {driver->hmc_evol_pars.step_tuning.blockSize=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_DAMPING '=' double_numb {driver->hmc_evol_pars.step_tuning.damping=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_TOLERANCE '=' double_numb {driver->hmc_evol_pars.step_tuning.tolerance=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_MAXFACTOR '=' double_numb {driver->hmc_evol_pars.step_tuning.maxFactor=$4;}
                   | global_evolve_pars TK_NSTEPS '=' int_numb {driver->hmc_evol_pars.nmd_steps=$4;}
                   | global_evolve_pars TK_NSUBSTEPS '=' int_numb {driver->hmc_evol_pars.ngauge_substeps=$4;}
                   | global_evolve_pars TK_NPSEUDO_FERMS '=' int_list {driver->hmc_evol_pars.npseudo_fs=(*$4);delete $4;}

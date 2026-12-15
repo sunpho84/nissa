@@ -12,6 +12,9 @@ namespace nissa
   {
     /// Original configuration before the forward trajectory
     std::optional<EoField<quad_su3>> initial_conf;
+    
+    /// Forward integration step count
+    int nsteps{0};
   };
   
   /// Store the original configuration, pseudofermions, forward endpoint and final momenta
@@ -19,7 +22,8 @@ namespace nissa
 				const EoField<quad_su3>& endpoint_conf,
 				const EoField<quad_su3>& H,
 				const std::vector<std::vector<pseudofermion_t>>& pf,
-				const std::string& path);
+				const std::string& path,
+				const int nsteps);
   
   /// Load the saved fields into the allocated workspace
   void load_reversibility_start(MdReversibilityState& state,

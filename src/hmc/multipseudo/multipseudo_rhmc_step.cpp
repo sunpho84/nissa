@@ -103,7 +103,11 @@ namespace nissa
     if(reversibility_check_in_progress)
       H*=-1.0;
     
-    Omelyan_integrator(H,out_conf,pf,theory,settings,poles);
+    auto integration_settings=settings;
+    if(reversibility_check_in_progress and check.nsteps>0)
+      integration_settings.nmd_steps=check.nsteps;
+    
+    Omelyan_integrator(H,out_conf,pf,theory,integration_settings,poles);
     
     double delta_action=0;
     if(reversibility_check_in_progress)
@@ -118,7 +122,7 @@ namespace nissa
 	delta_action=final_action-initial_action;
 	
 	if(not staged_checkpoint_path.empty())
-	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path);
+	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path,settings.nmd_steps);
       }
     
     shift_staggered_rational_poles(theory,poles,-1);

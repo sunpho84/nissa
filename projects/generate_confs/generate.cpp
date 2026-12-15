@@ -5,6 +5,7 @@
 */
 
 #include <math.h>
+#include <iomanip>
 
 #include <nissa.hpp>
 #include "hmc/multipseudo/md_reversibility.hpp"
@@ -48,6 +49,13 @@ void write_conf(const std::string& path,
   //traj id
   snprintf(text,1024,"%d",itraj);
   ILDG_string_message_append_to_last(&mess,"MD_traj",text);
+  
+  // Effective integration count and unfinished adaptation block
+  const auto& tuning=drv->hmc_evol_pars.step_tuning;
+  std::ostringstream tuning_data;
+  tuning_data<<std::setprecision(17)<<drv->hmc_evol_pars.nmd_steps<<" "
+             <<tuning.samples<<" "<<tuning.probabilitySum;
+  ILDG_string_message_append_to_last(&mess,"StepTuning",tuning_data.str().c_str());
   
   //theory and evolution parameters
   ILDG_string_message_append_to_last(&mess,"InputPars",("\n"+drv->get_str()).c_str());
@@ -115,6 +123,13 @@ void read_conf(EoField<quad_su3>& conf,
       if(drv->sea_theory().topotential_pars.flag==2 and strcasecmp(cur_mess->name,"TopoGrid")==0)
 	drv->sea_theory().topotential_pars.grid.convert_from_message(*cur_mess);
       
+      if(drv->run_mode==driver_t::EVOLUTION_MODE and strcasecmp(cur_mess->name,"StepTuning")==0)
+        {
+          auto& tuning=drv->hmc_evol_pars.step_tuning;
+          std::istringstream data(cur_mess->data);
+          data>>drv->hmc_evol_pars.nmd_steps>>tuning.samples>>tuning.probabilitySum;
+        }
+      
       //check for rational approximation
       if(strcasecmp(cur_mess->name,"RAT_approx")==0)
 	{
@@ -181,6 +196,7 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   if(nflavs==0) init_sweeper(drv->sea_theory().gauge_action_name);
   
   const auto& settings=drv->hmc_evol_pars;
+  settings.step_tuning.validate();
   reversibility_check_in_progress=fileExists(settings.reversibility_check_data_path);
   
   // Load the running configuration and recover its random state normally
@@ -337,6 +353,8 @@ int generate_new_conf(const int itraj,
       const double diff_act=
 	multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,false,staged_checkpoint_path);
       acc=test_rhmc_proposal(diff_act,itraj<settings.skip_mtest_ntraj);
+      
+      settings.step_tuning.update(settings.nmd_steps,itraj+1,diff_act);
       
       //store the topological charge if needed
       drv->sea_theory().topotential_pars.store_if_needed(*conf,itraj);

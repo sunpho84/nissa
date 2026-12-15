@@ -16,7 +16,8 @@ namespace nissa
 				const EoField<quad_su3>& endpoint_conf,
 				const EoField<quad_su3>& H,
 				const std::vector<std::vector<pseudofermion_t>>& pf,
-				const std::string& path)
+				const std::string& path,
+				const int nsteps)
   {
     auto file=ILDG_File_open_for_write(path);
     write_real_vector(file,initial_conf,"initial-gauge");
@@ -27,6 +28,7 @@ namespace nissa
     
     write_real_vector(file,endpoint_conf,"endpoint-gauge");
     write_real_vector(file,H,"endpoint-momentum");
+    ILDG_File_write_text_record(file,"reversibility-nsteps",std::to_string(nsteps).c_str());
     ILDG_File_close(file);
   }
   
@@ -46,6 +48,12 @@ namespace nissa
     
     read_real_vector(endpoint_conf,file,"endpoint-gauge");
     read_real_vector(H,file,"endpoint-momentum");
+    ILDG_header header;
+    if(ILDG_File_search_record(header,file,"reversibility-nsteps"))
+      {
+        std::istringstream data(ILDG_File_read_record(file,header));
+        data>>state.nsteps;
+      }
     ILDG_File_close(file);
   }
   

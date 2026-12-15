@@ -2,6 +2,7 @@
 #define _MULTIPSEUDO_RHMC_STEP_HPP
 
 #include "base/random.hpp"
+#include "step_tuning.hpp"
 #include "hmc/theory_pars.hpp"
 #include "linalgs/linalgs.hpp"
 #include "new_types/rat_approx.hpp"
@@ -21,6 +22,9 @@ namespace nissa
     double md_residue;
     int nmd_steps;
     int ngauge_substeps;
+    
+    /// Acceptance controller and partial block state
+    StepTuning step_tuning;
     
     /// Interval between reversibility checkpoints, with zero disabling the diagnostic
     int check_reversibility_each{100};
@@ -53,9 +57,10 @@ namespace nissa
     {
       std::ostringstream os;
       
-      if(full||is_nonstandard())
+      if(full or is_nonstandard())
 	{
 	  os<<"Evolution\n";
+	  os<<step_tuning.get_str(full);
 	  if(full||id_sea_theory!=def_id_sea_theory()) os<<" IdSeaTheory\t=\t"<<id_sea_theory<<"\n";
 	  if(full||ntraj_tot!=def_ntraj_tot()) os<<" NTrajTot\t=\t"<<ntraj_tot<<"\n";
 	  if(full||skip_mtest_ntraj!=def_skip_mtest_ntraj()) os<<" SkipMetro\t=\t"<<skip_mtest_ntraj<<"\n";
@@ -84,7 +89,8 @@ namespace nissa
     int is_nonstandard()
     {
       return
-	id_sea_theory!=def_id_sea_theory()||
+	step_tuning.is_nonstandard() or
+        id_sea_theory!=def_id_sea_theory()||
 	ntraj_tot!=def_ntraj_tot()||
 	skip_mtest_ntraj!=def_skip_mtest_ntraj()||
 	traj_length!=def_traj_length()||
