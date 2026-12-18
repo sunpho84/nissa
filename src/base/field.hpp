@@ -859,13 +859,13 @@ namespace nissa
       return 1/f;
     }
     
-    /// Put the field to the given norm
+    /// Copy the field to the given norm, returning the reciprocal of the normalizing factor
     Fund normalize(const Field& oth,
 		   const Fund& newNorm=1.0)
     {
       //compute current norm
       const Fund oldNorm2=
-	sqrt(oth.norm2());
+	oth.norm2();
       
       //compute normalizing factor
       const Fund fact=

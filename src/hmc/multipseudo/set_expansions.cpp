@@ -68,10 +68,23 @@ namespace nissa
 	switch(quark.discretiz)
 	  {
 	  case ferm_discretiz::ROOT_STAG:
-	    apply_stD2ee_m2(*out.stag,eo_conf,temp1.stag->castFieldCoverage<ODD_SITES>(),sqr(quark.mass),*in.stag);
+            apply_stD2ee_m2(std::get<pseudofermion_t::Stag>(out.field),
+                            eo_conf,
+                            std::get<pseudofermion_t::Stag>(temp1.field).castFieldCoverage<ODD_SITES>(),
+                            sqr(quark.mass),
+                            std::get<pseudofermion_t::Stag>(in.field));
 	    break;
 	  case ferm_discretiz::ROOT_TM_CLOV:
-	    tmclovDkern_eoprec_square_eos(out.Wils->castFieldCoverage<ODD_SITES>(),temp1.Wils->castFieldCoverage<ODD_SITES>(),temp2.Wils->castFieldCoverage<EVEN_SITES>(),eo_conf,quark.kappa,noAnis,Cl->oddPart,*invCl_evn,quark.mass,in.Wils->castFieldCoverage<ODD_SITES>());
+            tmclovDkern_eoprec_square_eos(std::get<pseudofermion_t::Wilson>(out.field),
+                                         std::get<pseudofermion_t::Wilson>(temp1.field),
+                                         std::get<pseudofermion_t::Wilson>(temp2.field).castFieldCoverage<EVEN_SITES>(),
+                                         eo_conf,
+                                         quark.kappa,
+                                         noAnis,
+                                         Cl->oddPart,
+                                         *invCl_evn,
+                                         quark.mass,
+                                         std::get<pseudofermion_t::Wilson>(in.field));
 	    break;
 	  default:
 	    CRASH("not supported yet");

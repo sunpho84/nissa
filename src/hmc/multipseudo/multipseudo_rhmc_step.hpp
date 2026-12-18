@@ -1,6 +1,8 @@
 #ifndef _MULTIPSEUDO_RHMC_STEP_HPP
 #define _MULTIPSEUDO_RHMC_STEP_HPP
 
+#include <variant>
+
 #include "base/random.hpp"
 #include "step_tuning.hpp"
 #include "hmc/theory_pars.hpp"
@@ -265,94 +267,79 @@ namespace nissa
   
   /////////////////////////////
   
-  //to hold rhmc fields
+  /// Own one pseudofermion on the parity required by its discretization
   struct pseudofermion_t
   {
-    int is_stag;
+    /// Staggered pseudofermion on even sites
+    using Stag=EvnField<color>;
     
-    EvnField<color>* stag{};
-    OddField<spincolor>* Wils{};
+    /// Wilson Schur pseudofermion on odd sites
+    using Wilson=OddField<spincolor>;
+    
+    /// Exactly one concrete field owns the pseudofermion storage
+    using Storage=std::variant<Stag,Wilson>;
+    
+    Storage field;
+    
+    /// Construct the selected field directly, without an empty or dummy alternative
+    pseudofermion_t(const ferm_discretiz::name_t discretiz,
+                    const char* name="pf") :
+      field{ferm_discretiz::is_stag(discretiz)?
+            Storage{std::in_place_type<Stag>,name,WITH_HALO}:
+            Storage{std::in_place_type<Wilson>,name,WITH_HALO}}
+    {
+    }
     
     /// Generate noise on the physical pseudofermion parity
-    void fill(const rnd_t& rtype=RND_GAUSS,
-	      const int& twall=-1,
-	      const int& dir=0)
+    void fill(const rnd_t rtype=RND_GAUSS,
+              const int twall=-1,
+              const int dir=0)
     {
-      if(is_stag)
-	generate_fully_undiluted_eo_source(stag->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,EVN,dir);
-      else
-	generate_fully_undiluted_eo_source(Wils->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,ODD,dir);
+      std::visit([rtype,twall,dir](auto& value)
+      {
+        using Field=std::decay_t<decltype(value)>;
+        constexpr int parity=(Field::fieldCoverage==EVEN_SITES)?EVN:ODD;
+        generate_fully_undiluted_eo_source(value.template castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,parity,dir);
+      },field);
     }
     
-    double normalize(const pseudofermion_t& other_vector,
-		     const double& norm=1.0)
+    /// Normalize from a pseudofermion with the same discretization
+    double normalize(const pseudofermion_t& other,
+                     const double norm=1.0)
     {
-      if(is_stag)
-	return stag->normalize(*other_vector.stag,norm);
-      else
-	return Wils->normalize(*other_vector.Wils,norm);
+      return std::visit([&other,norm](auto& value)
+      {
+        using Field=std::decay_t<decltype(value)>;
+        return value.normalize(std::get<Field>(other.field),norm);
+      },field);
     }
     
-    double normalize(const double& norm=1.0)
+    /// Normalize this pseudofermion to the requested norm
+    double normalize(const double norm=1.0)
     {
-      if(is_stag)
-	return stag->normalize(norm);
-      else
-	return Wils->normalize(norm);
+      return std::visit([norm](auto& value)
+      {
+        return value.normalize(norm);
+      },field);
     }
     
-    //scalar product with another vector
-    double scal_prod_with(const pseudofermion_t& oth) const
+    /// Compute the real scalar product with the same discretization
+    double scal_prod_with(const pseudofermion_t& other) const
     {
-      double res;
-      
-      if(is_stag)
-	res=stag->realPartOfScalarProdWith(*oth.stag);
-      else
-	res=Wils->realPartOfScalarProdWith(*oth.Wils);
-      
-      return res;
+      return std::visit([&other](const auto& value)
+      {
+        using Field=std::decay_t<decltype(value)>;
+        return value.realPartOfScalarProdWith(std::get<Field>(other.field));
+      },field);
     }
     
-    //return the squared norm
+    /// Return the squared norm
     double norm2() const
     {
-      return scal_prod_with(*this);
-    }
-    
-    //allocate and mark size
-    void create(const ferm_discretiz::name_t& discretiz,
-		const char *name="pf")
-    {
-      is_stag=ferm_discretiz::is_stag(discretiz);
-      
-      if(is_stag)
-	stag=new EvnField<color>("stag",WITH_HALO);
-      else
-	Wils=new OddField<spincolor>("Wils",WITH_HALO);
-    }
-    
-    pseudofermion_t(const ferm_discretiz::name_t regul,
-		    const char *name="pf")
-    {
-      create(regul,name);
-    }
-    
-    pseudofermion_t() :
-      stag(nullptr),
-      Wils{nullptr}
-    {
-    }
-    
-    ~pseudofermion_t()
-    {
-      destroy();
-    }
-    
-    void destroy()
-    {
-      if(stag) delete stag;
-      if(Wils) delete Wils;
+      return std::visit([](const auto& value)
+      {
+        return value.norm2();
+      },field);
     }
   };
   

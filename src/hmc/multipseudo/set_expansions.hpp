@@ -11,6 +11,13 @@ namespace nissa
 				    std::vector<rat_approx_t>& poles,
 				    const double sign);
 
+  /// Estimate the largest positive fermion-kernel eigenvalue, including a ten-percent margin
+  double max_eigenval(const quark_content_t& quark,
+                      EoField<quad_su3>& eo_conf,
+                      EoField<clover_term_t>* Cl,
+                      const EoField<quad_u1>& backfield,
+                      const int& niters);
+
   void set_expansions(std::vector<rat_approx_t>& rat_appr,
 		      EoField<quad_su3>& eo_conf,
 		      const theory_pars_t& theory_pars,

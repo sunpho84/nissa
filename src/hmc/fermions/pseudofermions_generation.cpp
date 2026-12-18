@@ -18,9 +18,9 @@ namespace nissa
     std::vector<std::vector<pseudofermion_t>> pf(theory.nflavs());
     for(int flavour=0;flavour<theory.nflavs();flavour++)
       {
-	pf[flavour].resize(counts[flavour]);
-	for(auto& field : pf[flavour])
-	  field.create(theory.quarks[flavour].discretiz);
+        pf[flavour].reserve(counts[flavour]);
+        for(int i=0;i<counts[flavour];i++)
+          pf[flavour].emplace_back(theory.quarks[flavour].discretiz);
       }
     
     return pf;
@@ -80,10 +80,21 @@ namespace nissa
     switch(q.discretiz)
       {
       case ferm_discretiz::ROOT_STAG:
-	generate_root_stag_pseudo_fermion(*pf.stag,conf,u1b,rat,residue,q,*pf_hb_vec.stag);
+        generate_root_stag_pseudo_fermion(std::get<pseudofermion_t::Stag>(pf.field),
+                                         conf,
+                                         u1b,
+                                         rat,
+                                         residue,
+                                         q,
+                                         std::get<pseudofermion_t::Stag>(pf_hb_vec.field));
 	break;
       case ferm_discretiz::ROOT_TM_CLOV:
-	generate_root_tm_clov_pseudo_fermion(*pf.Wils,conf,u1b,rat,q,*pf_hb_vec.Wils);
+        generate_root_tm_clov_pseudo_fermion(std::get<pseudofermion_t::Wilson>(pf.field),
+                                            conf,
+                                            u1b,
+                                            rat,
+                                            q,
+                                            std::get<pseudofermion_t::Wilson>(pf_hb_vec.field));
 	break;
       default:
 	CRASH("not supported");

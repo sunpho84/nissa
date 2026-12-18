@@ -88,10 +88,10 @@ namespace nissa
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		summ_the_rootst_eoimpr_quark_force(F,conf,*pf[iflav][ipf].stag,bf,app,residue,useSinglePrec);
+		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[iflav][ipf].field),bf,app,residue,useSinglePrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
-		CRASH("reimplement");//summ_the_roottm_clov_eoimpr_quark_force(F,conf,q.kappa,q.cSW,Cl[ODD],invCl_evn,q.mass,*pf[iflav][ipf].Wils,bf,app,residue);
+		CRASH("reimplement");//summ_the_roottm_clov_eoimpr_quark_force(F,conf,q.kappa,q.cSW,Cl[ODD],invCl_evn,q.mass,std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),bf,app,residue);
 		break;
 	      default:
 		CRASH("unknown discretization");

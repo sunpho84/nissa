@@ -110,11 +110,11 @@ namespace nissa
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		flav_action=compute_root_st_action(eo_conf,u1b[ifl],r,res,*p.stag);
+		flav_action=compute_root_st_action(eo_conf,u1b[ifl],r,res,std::get<pseudofermion_t::Stag>(p.field));
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
     CRASH("reimplement");
-    // flav_action=compute_root_tm_clov_action(eo_conf,u1b[ifl],r,q,res,*p.Wils);
+    // flav_action=compute_root_tm_clov_action(eo_conf,u1b[ifl],r,q,res,std::get<pseudofermion_t::Wilson>(p.field));
 		break;
 	      default:
 		flav_action=0;
