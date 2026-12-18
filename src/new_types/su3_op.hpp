@@ -2889,11 +2889,17 @@ typename B>
     double cw;
     complex f[3];
     
-    template <typename U>
+    /// Prepare exp(i*scale*l), or exp(scale*l) for an anti-Hermitian input
+    template <bool antiHermitian=false,
+              typename U>
     CUDA_HOST_AND_DEVICE INLINE_FUNCTION
-    void prepareIngredients(const U& l)
+    void prepareIngredients(const U& l,
+                            const double scale=1)
     {
-      su3_copy(Q,l);
+      if constexpr(antiHermitian)
+        su3_prod_idouble(Q,l,-scale);
+      else
+        su3_prod_double(Q,l,scale);
       
       //compute the real part of the determinant (eq. 14)
       c0=su3_real_det(Q);
@@ -3122,28 +3128,40 @@ typename B>
     su3_summ_the_prod_complex(std::forward<A>(out),ing.Q2,ing.f[2]);
   }
   
-  template <typename A,
-	    typename B>
+  /// Common backend for Hermitian and anti-Hermitian traceless matrix exponentials
+  template <bool antiHermitian,
+            typename A,
+            typename B>
   CUDA_HOST_AND_DEVICE INLINE_FUNCTION
-  void safe_hermitian_exact_i_exponentiate(A&& out,
-								       const B& Q)
+  void safe_exact_exponentiate(A&& out,
+			       const B& matrix,
+			       const double scale)
   {
     hermitian_exp_ingredients ing;
-    ing.prepareIngredients(Q);
+    ing.template prepareIngredients<antiHermitian>(matrix,scale);
     safe_hermitian_exact_i_exponentiate(std::forward<A>(out),ing);
   }
   
+  /// Compute exp(i*scale*Q) for a traceless Hermitian matrix
   template <typename A,
-	    typename B>
-  /// Can be used directly from an anti-hermitian matrix, ie. it compute straight exp(iQ)
+            typename B>
+  CUDA_HOST_AND_DEVICE INLINE_FUNCTION
+  void safe_hermitian_exact_i_exponentiate(A&& out,
+					   const B& Q,
+					   const double scale=1)
+  {
+    safe_exact_exponentiate<false>(std::forward<A>(out),Q,scale);
+  }
+  
+  /// Compute exp(scale*iQ) for a traceless anti-Hermitian matrix
+  template <typename A,
+            typename B>
   CUDA_HOST_AND_DEVICE INLINE_FUNCTION
   void safe_anti_hermitian_exact_exponentiate(A&& out,
-					      const B& iQ)
+					      const B& iQ,
+					      const double scale=1)
   {
-    su3 Q;
-    su3_prod_idouble(Q,iQ,-1);
-    
-    safe_hermitian_exact_i_exponentiate(std::forward<A>(out),Q);
+    safe_exact_exponentiate<true>(std::forward<A>(out),iQ,scale);
   }
   
   //return sqrt(|U*U^+-1|)
