@@ -271,18 +271,17 @@ namespace nissa
     int is_stag;
     
     EvnField<color>* stag{};
-    EvnField<spincolor>* Wils{};
+    OddField<spincolor>* Wils{};
     
-    //fill to random
+    /// Generate noise on the physical pseudofermion parity
     void fill(const rnd_t& rtype=RND_GAUSS,
 	      const int& twall=-1,
-	      const int& par=EVN,
 	      const int& dir=0)
     {
       if(is_stag)
-	generate_fully_undiluted_eo_source(stag->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,par,dir);
+	generate_fully_undiluted_eo_source(stag->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,EVN,dir);
       else
-	generate_fully_undiluted_eo_source(Wils->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,par,dir);
+	generate_fully_undiluted_eo_source(Wils->castFieldCoverage<EVEN_OR_ODD_SITES,true>(),rtype,twall,ODD,dir);
     }
     
     double normalize(const pseudofermion_t& other_vector,
@@ -330,7 +329,7 @@ namespace nissa
       if(is_stag)
 	stag=new EvnField<color>("stag",WITH_HALO);
       else
-	Wils=new EvnField<spincolor>("Wils",WITH_HALO);
+	Wils=new OddField<spincolor>("Wils",WITH_HALO);
     }
     
     pseudofermion_t(const ferm_discretiz::name_t regul,

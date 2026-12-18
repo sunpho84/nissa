@@ -77,15 +77,8 @@ namespace nissa
 			       const bool reversibility_check_in_progress,
 			       const std::string& staged_checkpoint_path)
   {
-    if(reversibility_check_in_progress or not staged_checkpoint_path.empty())
-      {
-	if(theory.topotential_pars.flag)
-	  CRASH("MD reversibility checkpoints require TopoPotential = None");
-	
-	for(const auto& quark : theory.quarks)
-	  if(quark.discretiz!=ferm_discretiz::ROOT_STAG)
-	    CRASH("MD reversibility checkpoints support rooted staggered quarks");
-      }
+    if((reversibility_check_in_progress or not staged_checkpoint_path.empty()) and theory.topotential_pars.flag)
+      CRASH("MD reversibility checkpoints require TopoPotential = None");
     
     if(reversibility_check_in_progress)
       VERBOSITY_LV1_MASTER_PRINTF("Backward check of trajectory %d\n",itraj);

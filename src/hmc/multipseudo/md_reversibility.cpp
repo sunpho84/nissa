@@ -24,7 +24,10 @@ namespace nissa
     
     for(const auto& flavour : pf)
       for(const auto& field : flavour)
-	write_real_vector(file,*field.stag);
+        if(field.is_stag)
+          write_real_vector(file,*field.stag);
+        else
+          write_real_vector(file,*field.Wils);
     
     write_real_vector(file,endpoint_conf,"endpoint-gauge");
     write_real_vector(file,H,"endpoint-momentum");
@@ -47,7 +50,10 @@ namespace nissa
     
     for(auto& flavour : pf)
       for(auto& field : flavour)
-	read_real_vector(*field.stag,file);
+        if(field.is_stag)
+          read_real_vector(*field.stag,file);
+        else
+          read_real_vector(*field.Wils,file);
     
     read_real_vector(endpoint_conf,file,"endpoint-gauge");
     read_real_vector(H,file,"endpoint-momentum");

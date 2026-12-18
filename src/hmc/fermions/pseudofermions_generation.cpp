@@ -6,6 +6,9 @@
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
 #include "new_types/su3.hpp"
+#include "operations/su3_paths/clover_term.hpp"
+#include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
+#include "pseudofermions_generation.hpp"
 
 namespace nissa
 {
@@ -23,38 +26,28 @@ namespace nissa
     return pf;
   }
   
-  // Generate the pseudofermions in the root tm case
-  void generate_root_tm_clov_pseudo_fermion(EvnField<spincolor>& pf,
-					    const EoField<quad_su3>& conf,
+  void generate_root_tm_clov_pseudo_fermion(OddField<spincolor>& pf,
+					    EoField<quad_su3>& conf,
 					    const EoField<quad_u1>& u1b,
 					    const rat_approx_t& rat,
-					    const double& residue,
 					    const quark_content_t& q,
-					    const EvnField<spincolor>& eta)
+					    const OddField<spincolor>& eta)
   {
-    CRASH("reimplement");
-    // //allocate and compute clover term
-    // EoField<clover_term_t> Cl("Cl");
-    // EoField<inv_clover_term_t> invCl_evn("invCl_evn");
-    // chromo_operator(Cl,conf);
+    if(rat.den==0 or 2*rat.num!=rat.den)
+      CRASH("Twisted-clover heatbath currently supports one pseudofermion per degenerate pair");
     
-    // chromo_operator_include_cSW(Cl,q.cSW);
-    // invert_twisted_clover_term(invCl_evn,q.mass,q.kappa,Cl[EVN]);
+    // Use the same phased links for hopping and clover as the full Dirac operator
+    add_backfield_without_stagphases_to_conf(conf,u1b);
+    EoField<clover_term_t> clover("heatbath clover");
+    clover_term(clover,q.cSW,conf);
+    EvnField<inv_clover_term_t> inverse("heatbath even inverse");
+    invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
+    EvnField<spincolor> temporary("heatbath even temporary",WITH_HALO);
+    const AnisDopPars isotropic{};
     
-    // add_backfield_without_stagphases_to_conf(conf,u1b);
-    // if(2*rat->num==rat->den)
-    //   {
-    // 	spincolor *tmp=nissa_malloc("tmp1",locVolh+bord_volh,spincolor);
-    // 	tmclovDkern_eoprec_eos(pf,tmp,conf,q.kappa,Cl[ODD],invCl_evn,false,q.mass,eta);
-    // 	nissa_free(tmp);
-    //   }
-    // else
-    //   summ_src_and_all_inv_tmclovDkern_eoprec_square_portable(pf,conf,q.kappa,Cl[ODD],invCl_evn,q.mass,rat,10000000,residue,eta);
-    // rem_backfield_without_stagphases_from_conf(conf,u1b);
-    
-    // //free clover term
-    // nissa_free(invCl_evn);
-    // for(int eo=0;eo<2;eo++) nissa_free(Cl[eo]);
+    // A=K_+*K_- and phi=K_+*eta give phi^dagger*A^-1*phi=eta^dagger*eta
+    tmclovDkern_eoprec_eos(pf,temporary,conf,q.kappa,isotropic,clover.oddPart,inverse,false,q.mass,eta);
+    rem_backfield_without_stagphases_from_conf(conf,u1b);
   }
   
   // Generate the psewudoferimions in the root stag case
@@ -90,7 +83,7 @@ namespace nissa
 	generate_root_stag_pseudo_fermion(*pf.stag,conf,u1b,rat,residue,q,*pf_hb_vec.stag);
 	break;
       case ferm_discretiz::ROOT_TM_CLOV:
-	generate_root_tm_clov_pseudo_fermion(*pf.Wils,conf,u1b,rat,residue,q,*pf_hb_vec.Wils);
+	generate_root_tm_clov_pseudo_fermion(*pf.Wils,conf,u1b,rat,q,*pf_hb_vec.Wils);
 	break;
       default:
 	CRASH("not supported");
