@@ -30,6 +30,28 @@ namespace nissa
 					      dt);
 	});
   }
+
+  void evolve_eo_momenta_with_force(EoField<quad_su3>& H,
+                                    const EoField<quad_su3>& F,
+                                    const double dt)
+  {
+    for(int par=0;par<2;par++)
+      {
+        PAR(0,
+            locVolh,
+            CAPTURE(dt,
+                    par,
+                    TO_WRITE(H),
+                    TO_READ(F)),
+            ivol,
+            {
+              for(int mu=0;mu<NDIM;mu++)
+                for(int ic1=0;ic1<NCOL;ic1++)
+                  for(int ic2=0;ic2<NCOL;ic2++)
+                    complex_subt_the_prod_idouble(H[par][ivol][mu][ic1][ic2],F[par][ivol][mu][ic1][ic2],dt);
+            });
+      }
+  }
   
   //evolve the configuration with the momenta
   void evolve_lx_conf_with_momenta(LxField<quad_su3>& lx_conf,

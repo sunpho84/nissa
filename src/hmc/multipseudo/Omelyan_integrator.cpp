@@ -132,7 +132,28 @@ namespace nissa
   }
   
   /////////////////////////////////////// QUARK E/O PART ////////////////////////////////////////////////
-  
+
+  /// Compute the quark force and record its diagnostics when requested
+  void compute_md_quark_force(EoField<quad_su3>& F,
+				       EoField<quad_su3>& conf,
+				       std::vector<std::vector<pseudofermion_t>>& pf,
+				       theory_pars_t& theory_pars,
+				       hmc_evol_pars_t& simul_pars,
+				       std::vector<rat_approx_t>& rat_appr,
+				       ForceDiagnostics* diagnostics)
+  {
+    auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
+    const double start=statistics?take_time():0;
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
+    if(statistics)
+      {
+        const double finish=take_time();
+        const double norm2=F.norm2();
+        statistics->add(norm2,finish-start,take_time()-finish);
+        diagnostics->pair();
+      }
+  }
+
   // Evolve momenta according to the rooted staggered force
   void evolve_momenta_with_quark_force(EoField<quad_su3>& H,
 				       EoField<quad_su3>& conf,
@@ -144,21 +165,9 @@ namespace nissa
 				       ForceDiagnostics* diagnostics)
   {
     VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with quark force, dt=%lg\n",dt);
-    
-    //allocate forces
+
     EoField<quad_su3> F("F");
-    
-    //compute the force
-    auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
-    const double start=statistics?take_time():0;
-    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
-    if(statistics)
-      {
-        const double finish=take_time();
-        const double norm2=F.norm2();
-        statistics->add(norm2,finish-start,take_time()-finish);
-        diagnostics->pair();
-      }
+    compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics);
     
     //#define DEBUG_FORCE
     
@@ -231,23 +240,7 @@ namespace nissa
     //crash("anna");
 #endif
     
-    //evolve
-    for(int par=0;par<2;par++)
-      {
-	PAR(0,
-	    locVolh,
-	    CAPTURE(dt,
-		    par,
-		    TO_WRITE(H),
-		    TO_READ(F)),
-	    ivol,
-	    {
-	      for(int mu=0;mu<NDIM;mu++)
-		for(int ic1=0;ic1<NCOL;ic1++)
-		  for(int ic2=0;ic2<NCOL;ic2++)
-		    complex_subt_the_prod_idouble(H[par][ivol][mu][ic1][ic2],F[par][ivol][mu][ic1][ic2],dt);
-	    });
-      }
+    evolve_eo_momenta_with_force(H,F,dt);
   }
   
   ////////////////////////////////////// MACRO OMELYAN ////////////////////////////////////////////////
