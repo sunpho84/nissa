@@ -105,12 +105,20 @@ namespace nissa
     
     auto integration_settings=settings;
     if(reversibility_check_in_progress and check.nsteps>0)
-      integration_settings.nmd_steps=check.nsteps;
+      {
+        integration_settings.nmd_steps=check.nsteps;
+        integration_settings.hessian_free=check.hessian_free;
+        if(check.substeps>0)
+          integration_settings.ngauge_substeps=check.substeps;
+      }
     
     const int each=settings.diagnostics_force_each;
     const bool measure=not reversibility_check_in_progress and each>0 and (itraj+1)%each==0;
     ForceDiagnostics diagnostics;
-    Omelyan_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
+    if(integration_settings.hessian_free)
+      hessian_free_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
+    else
+      Omelyan_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
     
     if(measure)
       {
@@ -135,7 +143,7 @@ namespace nissa
 	delta_action=final_action-initial_action;
 	
 	if(not staged_checkpoint_path.empty())
-	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path,settings.nmd_steps);
+	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path,settings);
       }
     
     shift_staggered_rational_poles(theory,poles,-1);

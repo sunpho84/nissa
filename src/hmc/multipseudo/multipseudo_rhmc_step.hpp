@@ -14,55 +14,111 @@ namespace nissa
   //evolution parameters for hybrid monte carlo
   struct hmc_evol_pars_t
   {
-    int id_sea_theory;
-    int ntraj_tot;
-    int skip_mtest_ntraj;
-    double traj_length;
-    double pf_action_residue;
-    double md_residue;
-    int nmd_steps;
-    int ngauge_substeps;
+    /// Fourth-order displaced-force integration, otherwise ordinary Omelyan
+    bool hessian_free{def_hessian_free};
+    
+    /// Theory used for evolution
+    int id_sea_theory{def_id_sea_theory};
+    
+    /// Total requested trajectories
+    int ntraj_tot{def_ntraj_tot};
+    
+    /// Initial trajectories with unconditional acceptance
+    int skip_mtest_ntraj{def_skip_mtest_ntraj};
+    
+    /// Molecular dynamics trajectory length
+    double traj_length{def_traj_length};
+    
+    /// Squared relative residue for action inversions
+    double pf_action_residue{def_pf_action_residue};
+    
+    /// Squared relative residue for force inversions
+    double md_residue{def_md_residue};
+    
+    /// Outer integration steps per trajectory
+    int nmd_steps{def_nmd_steps};
+    
+    /// Gauge substeps per outer half-step
+    int ngauge_substeps{def_ngauge_substeps};
     
     /// Acceptance controller and partial block state
-    StepTuning step_tuning;
+    StepTuning step_tuning{};
     
     /// Forward trajectory cadence for force fluctuation diagnostics, zero disables
-    int diagnostics_force_each{0};
+    int diagnostics_force_each{def_diagnostics_force_each};
     
     /// Append-only force diagnostic report
-    std::string diagnostics_force_path{diagnostics_force_path_default};
-    
-    static constexpr const char* diagnostics_force_path_default="diagnostics_force.txt";
+    std::string diagnostics_force_path{def_diagnostics_force_path};
     
     /// Interval between reversibility checkpoints, with zero disabling the diagnostic
-    int check_reversibility_each{100};
+    int check_reversibility_each{def_check_reversibility_each};
     
     /// Path of the pending forward trajectory data
-    std::string reversibility_check_data_path{reversibility_check_data_path_default};
-    
-    static constexpr const char* reversibility_check_data_path_default{"reversibility_check.dat"};
+    std::string reversibility_check_data_path{def_reversibility_check_data_path};
     
     /// Path of the append-only reversibility report
-    std::string reversibility_report_path{reversibility_report_path_default};
-    
-    static constexpr const char* reversibility_report_path_default{"reversibility_report.txt"};
+    std::string reversibility_report_path{def_reversibility_report_path};
     
     /// Archive completed reversibility checkpoints with the trajectory number
-    bool preserve_reversibility_check{false};
+    bool preserve_reversibility_check{def_preserve_reversibility_check};
     
     /// Solve the staggered force systems in single precision with double-precision verification and cleanup
-    bool single_precision_force{false};
+    bool single_precision_force{def_single_precision_force};
     
-    int def_id_sea_theory(){return 0;}
-    int def_ntraj_tot(){return 100;}
-    int def_skip_mtest_ntraj(){return 30;}
-    double def_traj_length(){return 1.0;}
-    double def_pf_action_residue(){return 1e-16;}
-    double def_md_residue(){return 1e-8;}
-    int def_nmd_steps(){return 11;}
-    int def_ngauge_substeps(){return 5;}
+    /// Pseudofermion counts for the sea flavours
+    std::vector<int> npseudo_fs=
+      std::vector<int>(def_npseudo_fs_size);
     
-    std::vector<int> npseudo_fs;
+    /// Default value for hessian_free
+    static constexpr bool def_hessian_free{false};
+    
+    /// Default value for id_sea_theory
+    static constexpr int def_id_sea_theory{0};
+    
+    /// Default value for ntraj_tot
+    static constexpr int def_ntraj_tot{100};
+    
+    /// Default value for skip_mtest_ntraj
+    static constexpr int def_skip_mtest_ntraj{30};
+    
+    /// Default value for traj_length
+    static constexpr double def_traj_length{1.0};
+    
+    /// Default value for pf_action_residue
+    static constexpr double def_pf_action_residue{1e-16};
+    
+    /// Default value for md_residue
+    static constexpr double def_md_residue{1e-8};
+    
+    /// Default value for nmd_steps
+    static constexpr int def_nmd_steps{11};
+    
+    /// Default value for ngauge_substeps
+    static constexpr int def_ngauge_substeps{5};
+    
+    /// Default value for diagnostics_force_each
+    static constexpr int def_diagnostics_force_each{0};
+    
+    /// Default value for diagnostics_force_path
+    static constexpr const char* def_diagnostics_force_path{"diagnostics_force.txt"};
+    
+    /// Default value for check_reversibility_each
+    static constexpr int def_check_reversibility_each{100};
+    
+    /// Default value for reversibility_check_data_path
+    static constexpr const char* def_reversibility_check_data_path{"reversibility_check.dat"};
+    
+    /// Default value for reversibility_report_path
+    static constexpr const char* def_reversibility_report_path{"reversibility_report.txt"};
+    
+    /// Default value for preserve_reversibility_check
+    static constexpr bool def_preserve_reversibility_check{false};
+    
+    /// Default value for single_precision_force
+    static constexpr bool def_single_precision_force{false};
+    
+    /// Default number of explicitly supplied pseudofermion counts
+    static constexpr size_t def_npseudo_fs_size{0};
     
     int master_fprintf(FILE *fout,int full) {return nissa::master_fprintf(fout,"%s",get_str().c_str());}
     std::string get_str(int full=false)
@@ -72,23 +128,24 @@ namespace nissa
       if(full or is_nonstandard())
 	{
 	  os<<"Evolution\n";
+          if(full or hessian_free!=def_hessian_free) os<<" Integrator = "<<(hessian_free?"HessianFree":"Omelyan")<<"\n";
 	  os<<step_tuning.get_str(full);
-          if(full or diagnostics_force_each!=0) os<<" DiagnosticsForceEach\t=\t"<<diagnostics_force_each<<"\n";
-          if(full or diagnostics_force_path!="diagnostics_force.txt") os<<" DiagnosticForcePath\t=\t\""<<diagnostics_force_path<<"\"\n";
-	  if(full||id_sea_theory!=def_id_sea_theory()) os<<" IdSeaTheory\t=\t"<<id_sea_theory<<"\n";
-	  if(full||ntraj_tot!=def_ntraj_tot()) os<<" NTrajTot\t=\t"<<ntraj_tot<<"\n";
-	  if(full||skip_mtest_ntraj!=def_skip_mtest_ntraj()) os<<" SkipMetro\t=\t"<<skip_mtest_ntraj<<"\n";
-	  if(full||traj_length!=def_traj_length()) os<<" TrajLength\t=\t"<<traj_length<<"\n";
-	  if(full||pf_action_residue!=def_pf_action_residue()) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
-	  if(full||md_residue!=def_md_residue()) os<<" MdResidue\t=\t"<<md_residue<<"\n";
-	  if(full or check_reversibility_each!=100) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
-	  if(full or reversibility_check_data_path!="reversibility_check.dat") os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
-	  if(full or reversibility_report_path!="reversibility_report.txt") os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
-	  if(full or preserve_reversibility_check) os<<" PreserveReversibilityCheck\t=\t"<<preserve_reversibility_check<<"\n";
-	  if(full or single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
-	  if(full||nmd_steps!=def_nmd_steps()) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
-	  if(full||ngauge_substeps!=def_ngauge_substeps()) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
-	  if(full||npseudo_fs.size())
+          if(full or diagnostics_force_each!=def_diagnostics_force_each) os<<" DiagnosticsForceEach\t=\t"<<diagnostics_force_each<<"\n";
+          if(full or diagnostics_force_path!=def_diagnostics_force_path) os<<" DiagnosticForcePath\t=\t\""<<diagnostics_force_path<<"\"\n";
+	  if(full or id_sea_theory!=def_id_sea_theory) os<<" IdSeaTheory\t=\t"<<id_sea_theory<<"\n";
+	  if(full or ntraj_tot!=def_ntraj_tot) os<<" NTrajTot\t=\t"<<ntraj_tot<<"\n";
+	  if(full or skip_mtest_ntraj!=def_skip_mtest_ntraj) os<<" SkipMetro\t=\t"<<skip_mtest_ntraj<<"\n";
+	  if(full or traj_length!=def_traj_length) os<<" TrajLength\t=\t"<<traj_length<<"\n";
+	  if(full or pf_action_residue!=def_pf_action_residue) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
+	  if(full or md_residue!=def_md_residue) os<<" MdResidue\t=\t"<<md_residue<<"\n";
+	  if(full or check_reversibility_each!=def_check_reversibility_each) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
+	  if(full or reversibility_check_data_path!=def_reversibility_check_data_path) os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
+	  if(full or reversibility_report_path!=def_reversibility_report_path) os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
+	  if(full or preserve_reversibility_check!=def_preserve_reversibility_check) os<<" PreserveReversibilityCheck\t=\t"<<preserve_reversibility_check<<"\n";
+	  if(full or single_precision_force!=def_single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
+	  if(full or nmd_steps!=def_nmd_steps) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
+	  if(full or ngauge_substeps!=def_ngauge_substeps) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
+	  if(full or npseudo_fs.size()!=def_npseudo_fs_size)
 	    {
 	      os<<" NPseudoFerms\t=\t{";
 	      if(npseudo_fs.size()) os<<npseudo_fs[0];
@@ -103,32 +160,26 @@ namespace nissa
     int is_nonstandard()
     {
       return
-	step_tuning.is_nonstandard() or
-        diagnostics_force_each!=0 or diagnostics_force_path!=diagnostics_force_path_default or
-        id_sea_theory!=def_id_sea_theory()||
-	ntraj_tot!=def_ntraj_tot()||
-	skip_mtest_ntraj!=def_skip_mtest_ntraj()||
-	traj_length!=def_traj_length()||
-	pf_action_residue!=def_pf_action_residue()||
-	md_residue!=def_md_residue()||
-	check_reversibility_each!=100||
-	reversibility_check_data_path!=reversibility_report_path_default||
-	reversibility_report_path!=reversibility_report_path_default||
-	preserve_reversibility_check||
-	single_precision_force||
-	nmd_steps!=def_nmd_steps()||
-	ngauge_substeps!=def_ngauge_substeps();
+        hessian_free!=def_hessian_free or
+        step_tuning.is_nonstandard() or
+        diagnostics_force_each!=def_diagnostics_force_each or
+        diagnostics_force_path!=def_diagnostics_force_path or
+        id_sea_theory!=def_id_sea_theory or
+        ntraj_tot!=def_ntraj_tot or
+        skip_mtest_ntraj!=def_skip_mtest_ntraj or
+        traj_length!=def_traj_length or
+        pf_action_residue!=def_pf_action_residue or
+        md_residue!=def_md_residue or
+        check_reversibility_each!=def_check_reversibility_each or
+        reversibility_check_data_path!=def_reversibility_check_data_path or
+        reversibility_report_path!=def_reversibility_report_path or
+        preserve_reversibility_check!=def_preserve_reversibility_check or
+        single_precision_force!=def_single_precision_force or
+        nmd_steps!=def_nmd_steps or
+        ngauge_substeps!=def_ngauge_substeps or
+        npseudo_fs.size()!=def_npseudo_fs_size;
     }
-    
-    hmc_evol_pars_t() :
-      id_sea_theory(def_id_sea_theory()),
-      ntraj_tot(def_ntraj_tot()),
-      skip_mtest_ntraj(def_skip_mtest_ntraj()),
-      traj_length(def_traj_length()),
-      pf_action_residue(def_pf_action_residue()),
-      md_residue(def_md_residue()),
-      nmd_steps(def_nmd_steps()),
-      ngauge_substeps(def_ngauge_substeps()) {}
+
   };
   
   struct conf_pars_t

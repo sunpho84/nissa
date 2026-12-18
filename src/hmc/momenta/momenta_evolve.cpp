@@ -52,6 +52,54 @@ namespace nissa
             });
       }
   }
+
+  void displace_lx_conf_with_force(LxField<quad_su3>& displaced,
+                                   const LxField<quad_su3>& conf,
+                                   const LxField<quad_su3>& F,
+                                   const double epsilon)
+  {
+    PAR(0,
+        locVol,
+        CAPTURE(epsilon,
+                TO_WRITE(displaced),
+                TO_READ(conf),
+                TO_READ(F)),
+        ivol,
+        {
+          for(int mu=0;mu<NDIM;mu++)
+            {
+              su3 exponential;
+              safe_anti_hermitian_exact_exponentiate(exponential,F[ivol][mu],epsilon);
+              safe_su3_prod_su3(displaced[ivol][mu],exponential,conf[ivol][mu]);
+            }
+        });
+  }
+
+  void displace_eo_conf_with_force(EoField<quad_su3>& displaced,
+                                   const EoField<quad_su3>& conf,
+                                   const EoField<quad_su3>& F,
+                                   const double epsilon)
+  {
+    for(int par=0;par<2;par++)
+      {
+        PAR(0,
+            locVolh,
+            CAPTURE(epsilon,
+                    par,
+                    TO_WRITE(displaced),
+                    TO_READ(conf),
+                    TO_READ(F)),
+            ivol,
+            {
+              for(int mu=0;mu<NDIM;mu++)
+                {
+                  su3 exponential;
+                  safe_anti_hermitian_exact_exponentiate(exponential,F[par][ivol][mu],epsilon);
+                  safe_su3_prod_su3(displaced[par][ivol][mu],exponential,conf[par][ivol][mu]);
+                }
+            });
+      }
+  }
   
   //evolve the configuration with the momenta
   void evolve_lx_conf_with_momenta(LxField<quad_su3>& lx_conf,

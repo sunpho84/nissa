@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "base/debug.hpp"
 #include "routines/ios.hpp"
 
 namespace nissa
@@ -45,6 +46,17 @@ namespace nissa
       maximum=std::max(maximum,norm2);
       forceTime+=seconds;
       diagnosticTime+=diagnosticSeconds;
+    }
+    
+    /// Measure a projected force and separate its evaluation time from the norm reduction
+    /// start is the timestamp taken immediately before force computation
+    template <typename ForceField>
+    void addComputingNorm(const ForceField& force,
+                          const double start)
+    {
+      const double finish=take_time();
+      const double norm2=force.norm2();
+      add(norm2,finish-start,take_time()-finish);
     }
     
     /// Append labeled quantities, keeping extensive norms for future integrator estimates

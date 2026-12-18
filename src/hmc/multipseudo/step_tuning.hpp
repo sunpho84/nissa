@@ -11,7 +11,7 @@
 
 namespace nissa
 {
-  /// Block acceptance controller for the second-order MD integrator
+  /// Block acceptance controller for the selected MD integrator
   struct StepTuning
   {
     /// Last absolute trajectory included in adaptation, zero disables it
@@ -102,14 +102,18 @@ namespace nissa
       return out.str();
     }
     
-    /// Incorporate a completed forward trajectory and choose the next step count
-    void update(int& steps,
+    /// Update the step count using the integration scheme selected in the evolution settings
+    template <typename EvolutionSettings>
+    void update(EvolutionSettings& settings,
                 const int trajectory,
                 const double deltaH)
     {
+      int& steps=settings.nmd_steps;
+      const int order=settings.hessian_free?4:2;
+      
       if(until>0 and trajectory>after and trajectory<=until)
         {
-          probabilitySum+=deltaH<=0?1:std::exp(-deltaH);
+          probabilitySum+=(deltaH<=0)?1:std::exp(-deltaH);
           samples++;
           if(samples==blockSize)
             {
@@ -141,7 +145,7 @@ namespace nissa
                         
                         return (low+high)/2;
                       };
-                      factor=std::pow(inverse(acceptance)/inverse(target),damping/2);
+                      factor=std::pow(inverse(acceptance)/inverse(target),damping/order);
                       factor=std::clamp(factor,1/maxFactor,maxFactor);
                     }
                 }

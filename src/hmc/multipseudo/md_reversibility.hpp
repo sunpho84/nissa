@@ -15,6 +15,12 @@ namespace nissa
     
     /// Forward integration step count
     int nsteps{0};
+
+    /// Forward gauge substeps, zero indicates an older checkpoint
+    int substeps{0};
+
+    /// Forward choice of integration scheme
+    bool hessian_free{false};
   };
   
   /// Store the original configuration, pseudofermions, forward endpoint and final momenta
@@ -23,7 +29,7 @@ namespace nissa
 				const EoField<quad_su3>& H,
 				const std::vector<std::vector<pseudofermion_t>>& pf,
 				const std::string& path,
-				const int nsteps);
+				const hmc_evol_pars_t& settings);
   
   /// Load the saved fields into the allocated workspace
   void load_reversibility_start(MdReversibilityState& state,

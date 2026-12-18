@@ -354,7 +354,7 @@ int generate_new_conf(const int itraj,
 	multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,false,staged_checkpoint_path);
       acc=test_rhmc_proposal(diff_act,itraj<settings.skip_mtest_ntraj);
       
-      settings.step_tuning.update(settings.nmd_steps,itraj+1,diff_act);
+      settings.step_tuning.update(settings,itraj+1,diff_act);
       
       //store the topological charge if needed
       drv->sea_theory().topotential_pars.store_if_needed(*conf,itraj);

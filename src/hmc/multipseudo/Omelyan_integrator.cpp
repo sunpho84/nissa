@@ -132,28 +132,55 @@ namespace nissa
   }
   
   /////////////////////////////////////// QUARK E/O PART ////////////////////////////////////////////////
-
+  
   /// Compute the quark force and record its diagnostics when requested
   void compute_md_quark_force(EoField<quad_su3>& F,
-				       EoField<quad_su3>& conf,
-				       std::vector<std::vector<pseudofermion_t>>& pf,
-				       theory_pars_t& theory_pars,
-				       hmc_evol_pars_t& simul_pars,
-				       std::vector<rat_approx_t>& rat_appr,
-				       ForceDiagnostics* diagnostics)
+                              EoField<quad_su3>& conf,
+                              std::vector<std::vector<pseudofermion_t>>& pf,
+                              theory_pars_t& theory_pars,
+                              hmc_evol_pars_t& simul_pars,
+                              std::vector<rat_approx_t>& rat_appr,
+                              ForceDiagnostics* diagnostics)
   {
     auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
     const double start=statistics?take_time():0;
     compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
     if(statistics)
       {
-        const double finish=take_time();
-        const double norm2=F.norm2();
-        statistics->add(norm2,finish-start,take_time()-finish);
+        statistics->addComputingNorm(F,start);
         diagnostics->pair();
       }
   }
-
+  
+  void evolve_momenta_with_displaced_quark_force(EoField<quad_su3>& H,
+                                                 EoField<quad_su3>& conf,
+                                                 std::vector<std::vector<pseudofermion_t>>& pf,
+                                                 theory_pars_t& theory_pars,
+                                                 hmc_evol_pars_t& simul_pars,
+                                                 std::vector<rat_approx_t>& rat_appr,
+                                                 const double displacement,
+                                                 const double dt,
+                                                 ForceDiagnostics* diagnostics)
+  {
+    EoField<quad_su3> F("displaced_quark_force");
+    EoField<quad_su3> displaced("displaced_quark_conf",WITH_HALO_EDGES);
+    
+    auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
+    const double start=statistics?take_time():0;
+    // Freeze the direction F(U), then reuse F to hold F(U_star)
+    // U_star=exp(displacement*F(U))*U, while conf and pseudofermions are retained
+    compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,nullptr);
+    displace_eo_conf_with_force(displaced,conf,F,displacement);
+    compute_md_quark_force(F,displaced,pf,theory_pars,simul_pars,rat_appr,nullptr);
+    if(statistics)
+      {
+        statistics->addComputingNorm(F,start);
+        diagnostics->pair();
+      }
+    
+    evolve_eo_momenta_with_force(H,F,dt);
+  }
+  
   // Evolve momenta according to the rooted staggered force
   void evolve_momenta_with_quark_force(EoField<quad_su3>& H,
 				       EoField<quad_su3>& conf,
@@ -165,7 +192,7 @@ namespace nissa
 				       ForceDiagnostics* diagnostics)
   {
     VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with quark force, dt=%lg\n",dt);
-
+    
     EoField<quad_su3> F("F");
     compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics);
     
@@ -284,6 +311,95 @@ namespace nissa
 	
 	//normalize the configuration
 	unitarize_eo_conf_maximal_trace_projecting(conf);
+      }
+  }
+  
+  // Hessian-free force-gradient scheme of K. Schaefers, J. Finkenrath,
+  // M. Guenther and F. Knechtli, Comput. Phys. Commun. 309 (2025) 109478
+  // https://arxiv.org/abs/2403.10370v2, eqs (17)-(18)
+  // Each substep is kick(h/6), drift(h/2), displaced kick(2*h/3),
+  // drift(h/2), kick(h/6), with temporary links exp(h*h*F/24)*U
+  // Here the drift is kinetic evolution and F is the gauge force
+  void hessian_free_gauge_evolver(EoField<quad_su3>& H,
+                                  EoField<quad_su3>& conf,
+                                  const theory_pars_t& theory,
+                                  const hmc_evol_pars_t& settings,
+                                  const bool first,
+                                  const bool last,
+                                  ForceStatistics* statistics)
+  {
+    LxField<quad_su3> momenta("HF momenta");
+    LxField<quad_su3> links("HF links",WITH_HALO_EDGES);
+    LxField<quad_su3> force("HF gauge force");
+    paste_eo_parts_into_lx_vector(momenta,H);
+    paste_eo_parts_into_lx_vector(links,conf);
+    const int steps=settings.ngauge_substeps;
+    
+    // Integrate kinetic plus gauge action for half an outer step
+    const double h=
+      settings.traj_length/settings.nmd_steps/(2*steps);
+    
+    // Previous calls already supplied the initial kick by merging it at their endpoint
+    if(first)
+      evolve_momenta_with_pure_gauge_force(momenta,links,theory,h/6,force,statistics);
+    
+    for(int step=0;step<steps;step++)
+      {
+        evolve_lx_conf_with_momenta(links,momenta,h/2);
+        evolve_momenta_with_displaced_gauge_force(momenta,links,theory,h*h/24,2*h/3,force,statistics);
+        evolve_lx_conf_with_momenta(links,momenta,h/2);
+        
+        // Merge the next initial kick here, including across fermion kicks
+        // Those kicks depend only on links and commute with this gauge kick
+        const double kick=
+          (last and step==(steps-1))?h/6:h/3;
+        evolve_momenta_with_pure_gauge_force(momenta,links,theory,kick,force,statistics);
+      }
+    
+    split_lx_vector_into_eo_parts(H,momenta);
+    split_lx_vector_into_eo_parts(conf,links);
+  }
+  
+  // Apply the same fourth-order composition to S_f and T+S_g
+  // Since {S_g,S_f}=0, the outer force-gradient uses only the fermion force
+  // Both levels must be fourth order at fixed NSubSteps
+  void hessian_free_integrator(EoField<quad_su3>& H,
+                               EoField<quad_su3>& conf,
+                               std::vector<std::vector<pseudofermion_t>>& pf,
+                               theory_pars_t& theory,
+                               hmc_evol_pars_t& settings,
+                               std::vector<rat_approx_t>& poles,
+                               ForceDiagnostics* diagnostics)
+  {
+    if(theory.topotential_pars.flag)
+      CRASH("Topological force is not implemented for HessianFree integration");
+    
+    if(settings.nmd_steps>0)
+      {
+        if(settings.ngauge_substeps<=0)
+          CRASH("HessianFree requires positive NSubSteps");
+	
+        const double h=settings.traj_length/settings.nmd_steps;
+        auto* gauge=diagnostics?&diagnostics->gauge:nullptr;
+        evolve_momenta_with_quark_force(H,conf,pf,theory,settings,poles,h/6,diagnostics);
+        
+        for(int step=0;step<settings.nmd_steps;step++)
+          {
+            VERBOSITY_LV1_MASTER_PRINTF("HessianFree macro-step %d/%d\n",step+1,settings.nmd_steps);
+            hessian_free_gauge_evolver(H,conf,theory,settings,step==0,false,gauge);
+            
+            // Approximate the directional force derivative with a frozen displacement
+            // Pseudofermions stay fixed; only temporary links enter this force evaluation
+            evolve_momenta_with_displaced_quark_force(H,conf,pf,theory,settings,poles,h*h/24,2*h/3,diagnostics);
+            hessian_free_gauge_evolver(H,conf,theory,settings,false,step==settings.nmd_steps-1,gauge);
+            
+            // Merge adjacent fermion endpoint kicks
+            const double kick=
+              (step==(settings.nmd_steps-1))?h/6:h/3;
+            evolve_momenta_with_quark_force(H,conf,pf,theory,settings,poles,kick,diagnostics);
+          }
+        
+        unitarize_eo_conf_maximal_trace_projecting(conf);
       }
   }
 }

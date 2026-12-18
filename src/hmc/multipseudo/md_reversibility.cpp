@@ -17,7 +17,7 @@ namespace nissa
 				const EoField<quad_su3>& H,
 				const std::vector<std::vector<pseudofermion_t>>& pf,
 				const std::string& path,
-				const int nsteps)
+				const hmc_evol_pars_t& settings)
   {
     auto file=ILDG_File_open_for_write(path);
     write_real_vector(file,initial_conf,"initial-gauge");
@@ -28,7 +28,10 @@ namespace nissa
     
     write_real_vector(file,endpoint_conf,"endpoint-gauge");
     write_real_vector(file,H,"endpoint-momentum");
-    ILDG_File_write_text_record(file,"reversibility-nsteps",std::to_string(nsteps).c_str());
+    ILDG_File_write_text_record(file,"reversibility-nsteps",std::to_string(settings.nmd_steps).c_str());
+    std::ostringstream integration;
+    integration<<settings.ngauge_substeps<<" "<<settings.hessian_free;
+    ILDG_File_write_text_record(file,"reversibility-integrator",integration.str().c_str());
     ILDG_File_close(file);
   }
   
@@ -53,6 +56,11 @@ namespace nissa
       {
         std::istringstream data(ILDG_File_read_record(file,header));
         data>>state.nsteps;
+      }
+    if(ILDG_File_search_record(header,file,"reversibility-integrator"))
+      {
+        std::istringstream data(ILDG_File_read_record(file,header));
+        data>>state.substeps>>state.hessian_free;
       }
     ILDG_File_close(file);
   }

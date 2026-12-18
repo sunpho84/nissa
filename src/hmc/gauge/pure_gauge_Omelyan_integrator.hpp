@@ -80,6 +80,18 @@ namespace nissa
 					    const double& dt,
 					    LxField<quad_su3>& F,
 					    ForceStatistics* statistics=nullptr);
+
+  /// Apply a gauge-force kick using F(exp(displacement*F(U))*U), retaining the original links
+  /// Reuse F for both force evaluations; statistics count one kick and include their combined cost
+  /// The fourth-order central kick uses displacement=h*h/24 and dt=2*h/3
+  /// See Schaefers et al., arXiv:2403.10370v2, eq (18)
+  void evolve_momenta_with_displaced_gauge_force(LxField<quad_su3>& H,
+						 const LxField<quad_su3>& conf,
+						 const theory_pars_t& theory_pars,
+						 const double displacement,
+						 const double dt,
+						 LxField<quad_su3>& F,
+						 ForceStatistics* statistics=nullptr);
   
   void Omelyan_pure_gauge_evolver(quad_su3 *H,quad_su3 *conf,theory_pars_t *theory_pars,pure_gauge_evol_pars_t *simul);
 }

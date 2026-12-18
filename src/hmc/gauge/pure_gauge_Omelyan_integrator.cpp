@@ -44,13 +44,40 @@ namespace nissa
     const double start=statistics?take_time():0;
     compute_gluonic_force_lx_conf(F,conf,theory_pars);
     if(statistics)
-      {
-        const double finish=take_time();
-        const double norm2=F.norm2();
-        statistics->add(norm2,finish-start,take_time()-finish);
-      }
+      statistics->addComputingNorm(F,start);
     
     //evolve
+    evolve_lx_momenta_with_force(H,F,dt);
+  }
+  
+  // Hessian-free gauge kick, eq (18) of Schaefers et al., arXiv:2403.10370v2
+  // For the fourth-order central kick, displacement=h*h/24 and dt=2*h/3
+  void evolve_momenta_with_displaced_gauge_force(LxField<quad_su3>& H,
+						 const LxField<quad_su3>& conf,
+						 const theory_pars_t& theory_pars,
+						 const double displacement,
+						 const double dt,
+						 LxField<quad_su3>& F,
+						 ForceStatistics* statistics)
+  {
+    LxField<quad_su3> displaced("displaced_gauge_conf",WITH_HALO_EDGES);
+    
+    const double start=statistics?take_time():0;
+    
+    // Freeze the force at U and construct U_star=exp(displacement*F(U))*U
+    // F is projected and anti-Hermitian; conf is retained throughout the kick
+    compute_gluonic_force_lx_conf(F,conf,theory_pars);
+    displace_lx_conf_with_force(displaced,conf,F,displacement);
+    
+    // The original force is no longer needed, so reuse its workspace for F(U_star)
+    compute_gluonic_force_lx_conf(F,displaced,theory_pars);
+    
+    // Count one applied kick, timing both force evaluations and the displacement
+    // The reported norm belongs to F(U_star), which actually updates the momenta
+    if(statistics)
+      statistics->addComputingNorm(F,start);
+    
+    // Apply the displaced force to the real momenta at the original links
     evolve_lx_momenta_with_force(H,F,dt);
   }
   
