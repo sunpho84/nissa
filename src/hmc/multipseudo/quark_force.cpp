@@ -5,11 +5,10 @@
 #include "hmc/fermions/rootst_eoimpr_quark_force.hpp"
 #include "hmc/fermions/roottm_clov_eoimpr_quark_force.hpp"
 #include "hmc/hmc.hpp"
-#include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
+#include "hmc/multipseudo/quark_force.hpp"
 #include "hmc/theory_pars.hpp"
 #include "new_types/su3.hpp"
 #include "operations/smearing/fsmear.hpp"
-#include "operations/su3_paths/clover_term.hpp"
 #include "routines/ios.hpp"
 #include "threads/threads.hpp"
 
@@ -47,20 +46,6 @@ namespace nissa
 					      const double residue,
 					      const bool useSinglePrec)
   {
-    //allocate or not clover term and inverse evn clover term
-    EoField<clover_term_t>* Cl=nullptr;
-    EvnField<inv_clover_term_t>* invCl_evn=nullptr;
-    
-    bool clover_to_be_computed=false;
-    for(int iflav=0;iflav<tp.nflavs();iflav++)
-      clover_to_be_computed|=ferm_discretiz::include_clover(tp.quarks[iflav].discretiz);
-    if(clover_to_be_computed)
-      {
-	Cl=new EoField<clover_term_t>("Cl");
-	invCl_evn=new EvnField<inv_clover_term_t>("inv_colver_term");
-	chromo_operator(*Cl,conf);
-      }
-    
     //reset forces
     F.reset();
     
@@ -68,13 +53,6 @@ namespace nissa
       {
 	const quark_content_t &q=
 	  tp.quarks[iflav];
-	
-	//if clover is included, compute it
-	if(ferm_discretiz::include_clover(q.discretiz))
-	  {
-	    chromo_operator_include_cSW(*Cl,q.cSW);
-	    invert_twisted_clover_term(*invCl_evn,q.mass,q.kappa,Cl->evenPart);
-	  }
 	
 	const EoField<quad_u1>& bf=
 	  tp.backfield[iflav];
@@ -91,23 +69,18 @@ namespace nissa
 		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[iflav][ipf].field),bf,app,residue,useSinglePrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
-		CRASH("reimplement");//summ_the_roottm_clov_eoimpr_quark_force(F,conf,q.kappa,q.cSW,Cl[ODD],invCl_evn,q.mass,std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),bf,app,residue);
+		summ_the_roottm_clov_eoimpr_quark_force(F,
+		                                      conf,
+		                                      std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),
+		                                      bf,
+		                                      app,
+		                                      q,
+		                                      residue);
 		break;
 	      default:
 		CRASH("unknown discretization");
 	      }
 	  }
-	
-	//remove cSW from chromo operator
-	if(ferm_discretiz::include_clover(q.discretiz))
-	  chromo_operator_remove_cSW(*Cl,q.cSW);
-      }
-    
-    //free clover term if ever allocated
-    if(clover_to_be_computed)
-      {
-	delete invCl_evn;
-	delete Cl;
       }
   }
   

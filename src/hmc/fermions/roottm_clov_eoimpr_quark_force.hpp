@@ -1,12 +1,22 @@
 #ifndef _ROOTTM_CLOV_EOIMPR_QUARK_FORCE_HPP
 #define _ROOTTM_CLOV_EOIMPR_QUARK_FORCE_HPP
 
+#include "base/field.hpp"
+#include "hmc/quark_pars.hpp"
 #include "new_types/su3.hpp"
 #include "new_types/rat_approx.hpp"
 
 namespace nissa
 {
-  void summ_the_roottm_clov_eoimpr_quark_force(eo_ptr<quad_su3> F,eo_ptr<quad_su3> eo_conf,double kappa,double cSW,clover_term_t *Cl_odd,inv_clover_term_t *invCl_evn,double mu,spincolor *pf,eo_ptr<quad_u1> u1b,rat_approx_t *appr,double residue);
+  /// Accumulate the exact-pair cSW=0 hopping derivative on final smeared links
+  /// Pull back fixed boundary/background phases; leave smearing remap and final link/TA to the caller
+  void summ_the_roottm_clov_eoimpr_quark_force(EoField<quad_su3>& F,
+                                             EoField<quad_su3>& conf,
+                                             const OddField<spincolor>& pf,
+                                             const EoField<quad_u1>& u1b,
+                                             const rat_approx_t& appr,
+                                             const quark_content_t& q,
+                                             const double residue);
 }
 
 #endif
