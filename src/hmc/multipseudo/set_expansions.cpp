@@ -208,14 +208,6 @@ namespace nissa
     std::vector<double> max_to_recreate(nappr_per_quark*nflavs);
     std::vector<double> maxerr_to_recreate(nappr_per_quark*nflavs);
     
-    //allocate or not clover term and inverse evn clover term
-    EoField<clover_term_t>* Cl=nullptr;
-    if(theory_pars.clover_to_be_computed())
-      {
-	Cl=new EoField<clover_term_t>("Cl");
-	chromo_operator(*Cl,eo_conf);
-      }
-    
     //check that we have the appropriate number of quarks
     rat_appr.resize(nappr_per_quark*nflavs);
     
@@ -226,83 +218,106 @@ namespace nissa
 	
 	//take the pointer to the rational approximations for current flavor and mark down degeneracy
 	rat_approx_t *appr=&(rat_appr[nappr_per_quark*iflav]);
-	const int deg=q.deg;
-	const int npf=evol_pars.npseudo_fs[iflav];
-	const int root_val=ferm_discretiz::root_needed(q.discretiz);
-	const bool is_really_rooted=(deg!=npf*root_val);
-	
-	//find min eigenvalue
-	double eig_min;
-	switch(q.discretiz)
-	  {
-	  case ferm_discretiz::ROOT_STAG:
-	    eig_min=pow(q.mass,2);
-	    break;
-	  case ferm_discretiz::ROOT_TM_CLOV:
-	    eig_min=pow(q.mass,2); //possibly understimate, that's why this is separate
-	    break;
-	  default: CRASH("unknown");
-	    eig_min=0;
-	  }
-	
-	//Find max eigenvalue
-	double eig_max=0;
-	if(ferm_discretiz::ROOT_TM_CLOV and not is_really_rooted)
-	  eig_max=eig_min*1.1;
-	else
-	  eig_max=max_eigenval(q,eo_conf,Cl,theory_pars.backfield[iflav],max_iter);
-	
-	//generate the three approximations
-	int extra_fact[nappr_per_quark]={2*root_val,-root_val,-root_val};
-	double maxerr[nappr_per_quark]={sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.md_residue)};
-	for(int i=0;i<nappr_per_quark;i++)
-	  {
-	    //compute condition number and exponent
-	    int num=deg,den=extra_fact[i]*npf;
-	    double expo=(double)num/den;
-	    
-	    //print the name
-	    snprintf(appr[i].name,20,"x^(%d/%d)",num,den);
-	    
-	    //check if the approx is valid or not and in any case fit exponents
-	    VERBOSITY_LV2_MASTER_PRINTF("Checking validity of approx %d/3 for flav %d/%d (%s)\n",i+1,iflav+1,nflavs,appr[i].name);
-	    bool valid=check_approx_validity(appr[i],eig_min,eig_max,expo,maxerr[i]);
-	    appr[i].num=num;
-	    appr[i].den=den;
-	    
-	    //if the approximation is valid scale it
-	    if(valid)
-	      {
-		if(num==-den) VERBOSITY_LV2_MASTER_PRINTF("Exact approximation, not modifying\n");
-		else
-		  {
-		    VERBOSITY_LV2_MASTER_PRINTF("Stored rational approximation valid, adapting it quickly\n");
-		    
-		    //center the arithmetic average
-		    double scale=sqrt(eig_max*eig_min)/sqrt(appr[i].minimum*appr[i].maximum);
-		    double scale_extra=pow(scale,expo);
-		    
-		    //scale the rational approximation
-		    appr[i].minimum*=scale;
-		    appr[i].maximum*=scale;
-		    appr[i].cons*=scale_extra;
-		    for(int iterm=0;iterm<appr[i].degree();iterm++)
-		      {
-			appr[i].poles[iterm]*=scale;
-			appr[i].weights[iterm]*=scale*scale_extra;
-		      }
-		  }
-	      }
-	    else
-	      {
-		VERBOSITY_LV2_MASTER_PRINTF("Stored rational approximation not valid, scheduling to generate a new one\n");
-		iappr_to_recreate[nto_recreate]=i+nappr_per_quark*iflav;
-		min_to_recreate[nto_recreate]=eig_min/enl_gen;
-		max_to_recreate[nto_recreate]=eig_max*enl_gen;
-		maxerr_to_recreate[nto_recreate]=maxerr[i];
-		nto_recreate++;
-	      }
-	  }
+        
+        if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV)
+          {
+            if(q.deg!=2 or evol_pars.npseudo_fs[iflav]!=1)
+              CRASH("Twisted-clover setup currently supports one pseudofermion per degenerate pair");
+            
+            // K_+ provides the heatbath square root directly, without a rational fit
+            // Action and force use the exact inverse, represented by one unit-weight zero pole
+            for(int i=0;i<nappr_per_quark;i++)
+              {
+                appr[i]=rat_approx_t{};
+                appr[i].num=1;
+                appr[i].den=2;
+                
+                if(i!=RAT_APPR_PF_GEN)
+                  {
+                    appr[i].den=-1;
+                    appr[i].resize(1);
+                    appr[i].poles[0]=0;
+                    appr[i].weights[0]=1;
+                  }
+                
+                snprintf(appr[i].name,sizeof(appr[i].name),"x^(%d/%d)",appr[i].num,appr[i].den);
+              }
+            
+            VERBOSITY_LV1_MASTER_PRINTF("Exact twisted-clover pair: native heatbath and CG, no rational fit\n");
+          }
+        else
+          {
+            const int deg=q.deg;
+            const int npf=evol_pars.npseudo_fs[iflav];
+            const int root_val=ferm_discretiz::root_needed(q.discretiz);
+            
+            //find min eigenvalue
+            double eig_min;
+            switch(q.discretiz)
+              {
+              case ferm_discretiz::ROOT_STAG:
+                eig_min=pow(q.mass,2);
+                break;
+              default: CRASH("unknown");
+                eig_min=0;
+              }
+            
+            // Staggered rational factors require an actual spectral interval
+            const double eig_max=
+              max_eigenval(q,eo_conf,nullptr,theory_pars.backfield[iflav],max_iter);
+            
+            //generate the three approximations
+            int extra_fact[nappr_per_quark]={2*root_val,-root_val,-root_val};
+            double maxerr[nappr_per_quark]={sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.md_residue)};
+            for(int i=0;i<nappr_per_quark;i++)
+              {
+                //compute condition number and exponent
+                int num=deg,den=extra_fact[i]*npf;
+                double expo=(double)num/den;
+                
+                //print the name
+                snprintf(appr[i].name,20,"x^(%d/%d)",num,den);
+                
+                //check if the approx is valid or not and in any case fit exponents
+                VERBOSITY_LV2_MASTER_PRINTF("Checking validity of approx %d/3 for flav %d/%d (%s)\n",i+1,iflav+1,nflavs,appr[i].name);
+                bool valid=check_approx_validity(appr[i],eig_min,eig_max,expo,maxerr[i]);
+                appr[i].num=num;
+                appr[i].den=den;
+                
+                //if the approximation is valid scale it
+                if(valid)
+                  {
+                    if(num==-den) VERBOSITY_LV2_MASTER_PRINTF("Exact approximation, not modifying\n");
+                    else
+                      {
+                        VERBOSITY_LV2_MASTER_PRINTF("Stored rational approximation valid, adapting it quickly\n");
+                        
+                        //center the arithmetic average
+                        double scale=sqrt(eig_max*eig_min)/sqrt(appr[i].minimum*appr[i].maximum);
+                        double scale_extra=pow(scale,expo);
+                        
+                        //scale the rational approximation
+                        appr[i].minimum*=scale;
+                        appr[i].maximum*=scale;
+                        appr[i].cons*=scale_extra;
+                        for(int iterm=0;iterm<appr[i].degree();iterm++)
+                          {
+                            appr[i].poles[iterm]*=scale;
+                            appr[i].weights[iterm]*=scale*scale_extra;
+                          }
+                      }
+                  }
+                else
+                  {
+                    VERBOSITY_LV2_MASTER_PRINTF("Stored rational approximation not valid, scheduling to generate a new one\n");
+                    iappr_to_recreate[nto_recreate]=i+nappr_per_quark*iflav;
+                    min_to_recreate[nto_recreate]=eig_min/enl_gen;
+                    max_to_recreate[nto_recreate]=eig_max*enl_gen;
+                    maxerr_to_recreate[nto_recreate]=maxerr[i];
+                    nto_recreate++;
+                  }
+              }
+          }
       }
     
     //find out who recreates what
@@ -335,8 +350,5 @@ namespace nissa
     
     //wait
     MPI_Barrier(MPI_COMM_WORLD);
-    
-    if(theory_pars.clover_to_be_computed())
-      delete Cl;
   }
 }

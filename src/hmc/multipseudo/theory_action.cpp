@@ -8,11 +8,10 @@
 #include "hmc/gauge/topological_action.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_action.hpp"
-#include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
+#include "hmc/multipseudo/theory_action.hpp"
 #include "geometry/geometry_eo.hpp"
 #include "inverters/twisted_clover/cg_64_invert_tmclovD_eoprec.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
-#include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square_portable.hpp"
 #include "linalgs/linalgs.hpp"
 #include "operations/su3_paths/clover_term.hpp"
 #include "threads/threads.hpp"
@@ -21,43 +20,41 @@
 
 namespace nissa
 {
-  // Compute the action in the root tm case
-  double compute_root_tm_clov_action(eo_ptr<quad_su3> eo_conf,eo_ptr<quad_u1> u1b,rat_approx_t *rat,quark_content_t q,double residue,spincolor *pf)
+  double compute_root_tm_clov_action(EoField<quad_su3>& conf,
+                                    const EoField<quad_u1>& u1b,
+                                    const rat_approx_t& rat,
+                                    const quark_content_t& q,
+                                    const double residue,
+                                    const OddField<spincolor>& pf)
   {
-    CRASH("reimplement");
+    if(rat.den==0 or rat.num!=-rat.den)
+      CRASH("Twisted-clover action currently supports one pseudofermion per degenerate pair");
     
-    // spincolor *chi=nissa_malloc("chi",locVolh+bord_volh,spincolor);
+    // Build the Schur operator on the same phased links used by the heatbath
+    add_backfield_without_stagphases_to_conf(conf,u1b);
+    EoField<clover_term_t> clover("action clover");
+    clover_term(clover,q.cSW,conf);
+    EvnField<inv_clover_term_t> inverse("action even inverse");
+    invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
+    OddField<spincolor> chi("action solution",WITH_HALO);
+    const AnisDopPars isotropic{};
     
-    // //allocate or not clover term and inverse evn clover term
-    // eo_ptr<clover_term_t> Cl={NULL,NULL};
-    // for(int eo=0;eo<2;eo++) Cl[eo]=nissa_malloc("Cl",locVolh,clover_term_t);
-    // inv_clover_term_t *invCl_evn=nissa_malloc("invCl_evn",locVolh,inv_clover_term_t);
-    // chromo_operator(Cl,eo_conf);
-    // chromo_operator_include_cSW(Cl,q.cSW);
-    // invert_twisted_clover_term(invCl_evn,q.mass,q.kappa,Cl[EVN]);
+    // A=K_+*K_-: the exact pair action is phi^dagger*A^-1*phi
+    inv_tmclovDkern_eoprec_square_eos_cg_64(chi,
+                                          std::nullopt,
+                                          conf,
+                                          q.kappa,
+                                          isotropic,
+                                          clover.oddPart,
+                                          inverse,
+                                          q.mass,
+                                          1000000,
+                                          residue,
+                                          pf);
+    rem_backfield_without_stagphases_from_conf(conf,u1b);
+    const double action=chi.realPartOfScalarProdWith(pf);
     
-    // // If inverting the inverse, just do it
-    // MASTER_PRINTF("Move it inside the template, please\n");
-    // const bool use_cg=(rat->num==-rat->den);
-    
-    // add_backfield_without_stagphases_to_conf(eo_conf,u1b);
-    //  if(use_cg)
-    //    inv_tmclovDkern_eoprec_square_eos_cg_64(chi,nullptr,eo_conf,q.kappa,q.cSW,Cl[ODD],invCl_evn,q.mass,1000000,residue,pf);
-    //  else
-    //   summ_src_and_all_inv_tmclovDkern_eoprec_square_portable(chi,eo_conf,q.kappa,Cl[ODD],invCl_evn,q.mass,rat,1000000,residue,pf);
-    // rem_backfield_without_stagphases_from_conf(eo_conf,u1b);
-    
-    // // Takes scalar product with the pseudofermion
-    // double action;
-    // double_vector_glb_scalar_prod(&action,(double*)pf,(double*)chi,locVolh*sizeof(spincolor)/sizeof(double));
-    
-    // nissa_free(chi);
-    // nissa_free(invCl_evn);
-    // for(int eo=0;eo<2;eo++) nissa_free(Cl[eo]);
-    
-    // return action;
-    
-    return 0.0;
+    return action;
   }
   
   // Compute the action in the root staggered case
@@ -113,8 +110,12 @@ namespace nissa
 		flav_action=compute_root_st_action(eo_conf,u1b[ifl],r,res,std::get<pseudofermion_t::Stag>(p.field));
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
-    CRASH("reimplement");
-    // flav_action=compute_root_tm_clov_action(eo_conf,u1b[ifl],r,q,res,std::get<pseudofermion_t::Wilson>(p.field));
+		flav_action=compute_root_tm_clov_action(eo_conf,
+		                                        u1b[ifl],
+		                                        r,
+		                                        q,
+		                                        res,
+		                                        std::get<pseudofermion_t::Wilson>(p.field));
 		break;
 	      default:
 		flav_action=0;

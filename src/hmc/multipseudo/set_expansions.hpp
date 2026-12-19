@@ -18,6 +18,7 @@ namespace nissa
                       const EoField<quad_u1>& backfield,
                       const int& niters);
 
+  /// Fit staggered rational factors, or set exact-pair heatbath/inverse metadata for twisted clover
   void set_expansions(std::vector<rat_approx_t>& rat_appr,
 		      EoField<quad_su3>& eo_conf,
 		      const theory_pars_t& theory_pars,
