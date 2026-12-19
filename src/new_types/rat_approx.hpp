@@ -15,7 +15,8 @@ namespace nissa
   //rational approximation
   struct rat_approx_t
   {
-    char name[20];
+    /// Name including zero-filled padding serialized in checkpoints
+    char name[20]{};
     
     double minimum{0};
     
