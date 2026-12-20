@@ -226,6 +226,16 @@ namespace Sitmo
       state={};
     }
     
+    /// Consume the next integer output and retain the advanced counter
+    CUDA_HOST_AND_DEVICE
+    ResultType operator()()
+    {
+      const ResultType result=generateNth(uint64_t{0});
+      state+=uint64_t{1};
+      
+      return result;
+    }
+    
     /// Generate at a full-width offset without changing the retained state
     CUDA_HOST_AND_DEVICE
     ResultType generateNth(const Counter& offset) const

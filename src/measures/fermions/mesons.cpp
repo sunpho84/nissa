@@ -115,7 +115,7 @@ namespace nissa
 	
 	//generate tso
 	const int source_coord=
-	  rnd_get_unif(&glb_rnd_gen,0,glbSize[dir]);
+	  uniformDouble(scalar_rng)*glbSize[dir];
 	VERBOSITY_LV2_MASTER_PRINTF("source: %d\n",source_coord);
 	
 	//generate source

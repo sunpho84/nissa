@@ -915,12 +915,16 @@ namespace nissa
     EoField<su3> fixm("fixm",WITH_HALO);
     
     //extract random SU(3) matrix
+    const auto drawer=field_rng_stream.getDrawer<Su3RndCoeffs>();
     PAR(0,locVol,
-	CAPTURE(b=maybeBackupLocRndGenForBenchmark(),
+	CAPTURE(drawer,
 		TO_WRITE(fixm)),
 	ivol,
 	{
-	  su3_put_to_rnd(fixm[loclx_parity[ivol]][loceo_of_loclx[ivol]],loc_rnd_gen[ivol]);
+          Su3RndCoeffs coefficients;
+          auto localDrawer=drawer;
+          localDrawer.fillLocSite(coefficients,ivol);
+          su3_put_to_rnd(fixm[loclx_parity[ivol]][loceo_of_loclx[ivol]],coefficients);
 	});
     
     //apply the transformation

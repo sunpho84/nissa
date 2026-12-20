@@ -17,16 +17,30 @@ namespace nissa
   //generate momenta using guassian hermitean matrix generator
   void generate_hmc_momenta(EoField<quad_su3>& H)
   {
+    using Coefficients=double[NDIM][8];
+    const auto drawer=field_rng_stream.getDrawer<Coefficients>();
     for(int par=0;par<2;par++)
       {
 	PAR(0,locVolh,
 	    CAPTURE(par,
 		    TO_WRITE(H),
-		    b=maybeBackupLocRndGenForBenchmark()),
+		    drawer),
 	    ieo,
 	    {
-	      for(int mu=0;mu<NDIM;mu++)
-		herm_put_to_gauss(H[par][ieo][mu],&(loc_rnd_gen[loclx_of_loceo[par][ieo]]),1);
+              Coefficients coefficients;
+              auto localDrawer=drawer;
+              localDrawer.fillLocSite(coefficients,loclx_of_loceo[par][ieo]);
+              for(int mu=0;mu<NDIM;mu++)
+                {
+                  for(int pair=0;pair<4;pair++)
+                    {
+                      complex noise={coefficients[mu][2*pair],coefficients[mu][2*pair+1]};
+                      BoxMullerTransform(noise,{0.0,0.0},{M_SQRT1_2,M_SQRT1_2});
+                      coefficients[mu][2*pair]=noise[RE];
+                      coefficients[mu][2*pair+1]=noise[IM];
+                    }
+                  herm_from_gauss_coefficients(H[par][ieo][mu],coefficients[mu]);
+                }
 	    });
       }
     

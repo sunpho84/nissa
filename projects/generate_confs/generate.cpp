@@ -71,16 +71,16 @@ void write_conf(const std::string& path,
   
   //#ifndef REPRODUCIBLE_RUN
   //skip 10 random numbers
-  //for(int iskip=0;iskip<10;iskip++) rnd_get_unif(&glb_rnd_gen,0,1);
+  //for(int iskip=0;iskip<10;iskip++) uniformDouble(scalar_rng);
   //#endif
   
   //topology history
   if(drv->sea_theory().topotential_pars.flag==2)
     drv->sea_theory().topotential_pars.grid.append_to_message_with_name(mess,"TopoGrid");
   
-  //glb_rnd_gen status
-  convert_rnd_gen_to_text(text,&glb_rnd_gen,1024);
-  ILDG_string_message_append_to_last(&mess,"RND_gen_status",text);
+  //scalar_rng status
+  const std::string rngState=random_generators_state();
+  ILDG_string_message_append_to_last(&mess,"RND_gen_status",rngState.c_str());
   
   //write the conf
   paste_eo_parts_and_write_ildg_gauge_conf(path,conf,&mess);
@@ -119,7 +119,7 @@ void read_conf(EoField<quad_su3>& conf,
   for(ILDG_message *cur_mess=&mess;cur_mess->is_last==false;cur_mess=cur_mess->next)
     {
       if(strcasecmp(cur_mess->name,"MD_traj")==0) sscanf(cur_mess->data,"%d",&itraj);
-      if(glb_rnd_gen_inited==0 and strcasecmp(cur_mess->name,"RND_gen_status")==0) rnd_gen_mess=cur_mess->data;
+      if(scalar_rng_inited==0 and strcasecmp(cur_mess->name,"RND_gen_status")==0) rnd_gen_mess=cur_mess->data;
       if(drv->sea_theory().topotential_pars.flag==2 and strcasecmp(cur_mess->name,"TopoGrid")==0)
 	drv->sea_theory().topotential_pars.grid.convert_from_message(*cur_mess);
       
@@ -175,16 +175,16 @@ void init_rnd_gen()
 	}
     }
   
-  //if message with string not found start from input seed
-  if(rnd_gen_mess!="")
-    {
-      MASTER_PRINTF("Random generator status found inside conf, starting from it\n");
-      start_loc_rnd_gen(rnd_gen_mess.c_str());
-    }
+  if(rnd_gen_mess.compare(0,6,"SITMO ")==0)
+    start_random_generators(rnd_gen_mess);
   else
     {
-      MASTER_PRINTF("Starting random generator from input seed %d\n",drv->seed);
-      start_loc_rnd_gen(drv->seed);
+      if(not rnd_gen_mess.empty())
+        MASTER_PRINTF("Old RNG state found: starting Sitmo from input seed %d; the random sequence changes\n",drv->seed);
+      else
+        MASTER_PRINTF("Starting Sitmo from input seed %d\n",drv->seed);
+      
+      start_random_generators(drv->seed);
     }
 }
 

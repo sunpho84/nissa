@@ -195,18 +195,23 @@ namespace nissa
   //generate a random conf
   void generate_hot_eo_conf(EoField<quad_su3>& conf)
   {
-    if(loc_rnd_gen_inited==0) CRASH("random number generator not inited");
+    if(not field_rng_stream.inited) CRASH("random number generator not inited");
     
+    using Coefficients=Su3RndCoeffs[NDIM];
+    const auto drawer=field_rng_stream.getDrawer<Coefficients>();
     for(int par=0;par<2;par++)
       {
 	PAR(0,locVolh,
-	    CAPTURE(par,
+	    CAPTURE(par,drawer,
 		    TO_WRITE(conf)),
 	    ieo,
 	    {
 	      int ilx=loclx_of_loceo[par][ieo];
-	      for(int mu=0;mu<NDIM;mu++)
-		su3_put_to_rnd(conf[par][ieo][mu],loc_rnd_gen[ilx]);
+              Coefficients coefficients;
+              auto localDrawer=drawer;
+              localDrawer.fillLocSite(coefficients,ilx);
+              for(int mu=0;mu<NDIM;mu++)
+                su3_put_to_rnd(conf[par][ieo][mu],coefficients[mu]);
 	    });
       }
   }
@@ -282,23 +287,9 @@ namespace nissa
     //(sweeper->sweep_conf(conf,overrelax_lx_conf_handle,(void*)&nhits);
   }
   
-  //same for heatbath
-  namespace heatbath_lx_conf_ns
-  {
-    struct pars_t
-    {
-      double beta;
-      int nhits;
-      pars_t(double beta,int nhits) : beta(beta),nhits(nhits){}
-    };
-    void handle(su3 out,su3 staple,int ivol,int mu,void *pars)
-    {su3_find_heatbath(out,out,staple,((pars_t*)pars)->beta,((pars_t*)pars)->nhits,loc_rnd_gen+ivol);}
-  }
-  
   void heatbath_lx_conf(LxField<quad_su3>& conf,gauge_sweeper_t* sweeper,const double& beta,const int& nhits)
   {
     CRASH("reimplement");
-    // heatbath_lx_conf_ns::pars_t pars(beta,nhits);sweeper->sweep_conf(conf,heatbath_lx_conf_ns::handle,&pars);
   }
   
   //same for cooling

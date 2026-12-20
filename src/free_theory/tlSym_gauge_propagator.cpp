@@ -329,15 +329,7 @@ namespace nissa
   //generate a stochastic gauge propagator source
   void generate_stochastic_tlSym_gauge_propagator_source(LxField<spin1field>& eta)
   {
-    //fill with Z2
-    PAR(0,locVol,
-	CAPTURE(TO_WRITE(eta),
-		b=maybeBackupLocRndGenForBenchmark()),
-	ivol,
-	{
-	  for(int mu=0;mu<NDIM;mu++)
-	    comp_get_rnd(eta[ivol][mu],&(loc_rnd_gen[ivol]),RND_Z2);
-	});
+    fill_random_field(eta,field_rng_stream.getDrawer<spin1field>(),RND_Z2);
   }
   
   //generate a stochastic gauge propagator

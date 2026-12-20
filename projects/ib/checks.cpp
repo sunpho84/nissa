@@ -815,8 +815,11 @@ void check_gen()
   int n=1000000;
   for(int i=1;i<=n;i++)
     {
-      double a=rnd_get_unif(loc_rnd_gen+0,0,1);
-      double b=rnd_get_unif(loc_rnd_gen+1,0,1);
+      auto drawer=field_rng_stream.getDrawer<double>();
+      auto rngA=drawer.getRngViewOnGlbSiteIRndReal(0,0);
+      auto rngB=drawer.getRngViewOnGlbSiteIRndReal(1,0);
+      const double a=uniformDouble(rngA);
+      const double b=uniformDouble(rngB);
       saa+=a*a;
       sab+=a*b;
       sbb+=b*b;

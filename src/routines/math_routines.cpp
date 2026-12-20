@@ -63,7 +63,7 @@ namespace nissa
   int metro_test(double arg)
   {
     double tresh=metro_tresh(arg);
-    double toss=rnd_get_unif(&glb_rnd_gen,0,1);
+    double toss=uniformDouble(scalar_rng);
     
     return toss<tresh;
   }

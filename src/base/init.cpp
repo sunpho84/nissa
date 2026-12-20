@@ -190,8 +190,7 @@ namespace nissa
     //initialize global variables
     lxGeomInited=0;
     eo_geom_inited=0;
-    loc_rnd_gen_inited=0;
-    glb_rnd_gen_inited=0;
+    scalar_rng_inited=0;
     gridInited=0;
     for(int mu=0;mu<NDIM;mu++)
       rankCoord[mu];

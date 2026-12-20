@@ -184,16 +184,21 @@ namespace nissa
   template <typename C>
   void generate_hot_lx_conf(C& conf)
   {
-    if(loc_rnd_gen_inited==0)
+    if(not field_rng_stream.inited)
       CRASH("random number generator not inited");
     
+    using Coefficients=Su3RndCoeffs[NDIM];
+    const auto drawer=field_rng_stream.getDrawer<Coefficients>();
     PAR(0,locVol,
-	CAPTURE(b=maybeBackupLocRndGenForBenchmark(),
+	CAPTURE(drawer,
 		TO_WRITE(conf)),
 	ivol,
 	{
-	  for(int mu=0;mu<NDIM;mu++)
-	    su3_put_to_rnd(conf[ivol][mu],loc_rnd_gen[ivol]);
+          Coefficients coefficients;
+          auto localDrawer=drawer;
+          localDrawer.fillLocSite(coefficients,ivol);
+          for(int mu=0;mu<NDIM;mu++)
+            su3_put_to_rnd(conf[ivol][mu],coefficients[mu]);
 	});
   }
   

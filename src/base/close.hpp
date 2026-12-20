@@ -57,8 +57,8 @@ namespace nissa
       unset_eo_geometry();
     
     //stop the random generator
-    if(loc_rnd_gen_inited)
-      stop_loc_rnd_gen();
+    if(scalar_rng_inited or field_rng_stream.inited)
+      stop_random_generators();
     
     //print information over the maximum amount of memory used
     MASTER_PRINTF("Maximal memory used during the run: %zu bytes (",max_required_memory);
