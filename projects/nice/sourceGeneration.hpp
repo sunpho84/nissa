@@ -4,6 +4,7 @@
 #include "corrParts.hpp"
 #include "runOptions.hpp"
 #include "new_types/su3.hpp"
+#include "base/randomDistributions.hpp"
 
 namespace nissa::nice
 {
@@ -105,6 +106,25 @@ namespace nissa::nice
                   const size_t sourceSpin,
                   const size_t sourceColor) const
     {
+      rnd_t distribution=RND_ALL_PLUS_ONE;
+      switch(noise)
+        {
+        case Noise::Z2:
+          distribution=RND_Z2;
+          break;
+        case Noise::Z4:
+          distribution=RND_Z4;
+          break;
+        case Noise::Gauss:
+          distribution=RND_GAUSS;
+          break;
+        case Noise::AllPlusOne:
+        case Noise::Point:
+          // Point sources are filled separately by the task handler
+          break;
+        }
+      
+      const uint64_t nDoubles=doublesPerComplex();
       const bool active=tSelect<0 or time==tSelect;
       const uint64_t site=tSelect<0?globalSite:globalSite%spatialVolume;
       
@@ -116,30 +136,17 @@ namespace nissa::nice
             if(active and (not diluteSpin or spin==sourceSpin) and
                (not diluteColor or color==sourceColor))
               {
-                if(noise==Noise::AllPlusOne)
-                  value[RE]=1;
-                else
+                if(nDoubles>0)
                   {
                     const uint64_t component=(iCopy*NDIRAC+spin)*NCOL+color;
-                    const uint64_t offset=component*doublesPerComplex()*activeSites()+site;
+                    const uint64_t offset=component*nDoubles*activeSites()+site;
                     value[RE]=range.uniformAt(offset);
                     
-                    if(noise==Noise::Z2)
-                      z2Transform(value);
-                    else
-                      {
-                        value[IM]=range.uniformAt(offset+activeSites());
-                        
-                        if(noise==Noise::Z4)
-                          z4Transform(value);
-                        else
-                          {
-                            const complex mean{0,0};
-                            const complex sigma{M_SQRT1_2,M_SQRT1_2};
-                            BoxMullerTransform(value,mean,sigma);
-                          }
-                      }
+                    if(nDoubles==2)
+                      value[IM]=range.uniformAt(offset+activeSites());
                   }
+                
+                transform_random_complex(value,distribution);
               }
             
             out[spin][color][RE]=value[RE];

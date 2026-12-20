@@ -2,21 +2,6 @@
 
 using namespace nissa;
 
-bool rnd_gen_diff(rnd_gen &a,rnd_gen &b,int tot)
-{
-  bool diff=(a.idum!=b.idum);
-  diff|=(a.idum2!=b.idum2);
-  for(int i=0;i<RAN2_NTAB;i++) diff|=(a.iv[i]!=b.iv[i]);
-  diff|=(a.iy!=b.iy);
-  char tempa[1024],tempb[1024];
-  convert_rnd_gen_to_text(tempa,&a,1024);
-  convert_rnd_gen_to_text(tempb,&b,1024);
-  MASTER_PRINTF("iter %d %s\n",tot,tempa);
-  MASTER_PRINTF("iter %d %s\n",tot,tempb);
-  MASTER_PRINTF("\n");
-  return diff;
-}
-
 int main(int narg,char **arg)
 {
   //basic mpi initialization

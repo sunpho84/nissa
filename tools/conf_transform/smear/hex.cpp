@@ -33,7 +33,7 @@ void inMain(int narg,char **arg)
   
   if(arg[9])
     {
-      start_loc_rnd_gen(atoi(arg[9]));
+      start_random_generators(atoi(arg[9]));
       CRASH("reimplement");
       //perform_random_gauge_transform(conf,conf);
     }

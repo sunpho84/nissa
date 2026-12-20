@@ -15,7 +15,7 @@ int main(int narg,char **arg)
   
   //Init the MPI grid
   initGrid(T,L);
-  start_loc_rnd_gen(seed);
+  start_random_generators(seed);
   
   //crete and write
   {

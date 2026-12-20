@@ -241,32 +241,8 @@ namespace nissa
 		      for(int id=0;id<(diluted_spi_source?1:NDIRAC);id++)
 			for(int ic=0;ic<(diluted_col_source?1:NCOL);ic++)
 			  {
-			    complex bi;
-			    
-			    complex_copy(bi,drawn[id][ic]);
-			    
-			    switch(noise_type)
-			      {
-			      case RND_ALL_PLUS_ONE:
-				complex_put_to_real(bi,1);
-				break;
-			      case RND_ALL_MINUS_ONE:
-				complex_put_to_real(bi,-1);
-				break;
-			      case RND_Z2:
-				z2Transform(bi);
-				break;
-			      case RND_Z4:
-				z4Transform(bi);
-				break;
-			      case RND_UNIF:
-			      case RND_Z3:
-			      case RND_GAUSS:
-				CRASH("not implemented yet");
-				break;
-			      }
-			    
-			    complex_copy(b[id][ic],bi);
+			    complex_copy(b[id][ic],drawn[id][ic]);
+			    transform_random_complex(b[id][ic],noise_type);
 			  }
 		    }
 		}

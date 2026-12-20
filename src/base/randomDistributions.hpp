@@ -10,6 +10,11 @@
 
 namespace nissa
 {
+  //Random types
+  const int nrnd_type=7;
+  enum rnd_t{RND_ALL_PLUS_ONE,RND_ALL_MINUS_ONE,RND_UNIF,RND_Z2,RND_Z3,RND_Z4,RND_GAUSS};
+  const char rnd_t_str[nrnd_type][20]={"AllPlusOne","AllMinusOne","Unif","Z2","Z3","Z4","Gauss"};
+  
   /// Consume two 32-bit draws, low significance first, and clamp rounded unity
   template <typename G>
   INLINE_FUNCTION CUDA_HOST_AND_DEVICE
@@ -70,6 +75,40 @@ namespace nissa
     UNROLL_FOR_RI(ri)
       out[ri]=remapUniformToSign(out[ri])*M_SQRT1_2;
   }
+  
+  /// Transform uniform components into the selected complex noise without drawing
+  /// Z2, Z3 and uniform noise use only RE; constants consume no supplied components
+  template <typename C>
+  CUDA_HOST_AND_DEVICE
+  void transform_random_complex(C&& out,
+                                const rnd_t type)
+  {
+    switch(type)
+      {
+      case RND_ALL_PLUS_ONE:
+        complex_put_to_real(out,1);
+        break;
+      case RND_ALL_MINUS_ONE:
+        complex_put_to_real(out,-1);
+        break;
+      case RND_UNIF:
+        out[IM]=0;
+        break;
+      case RND_Z2:
+        z2Transform(out);
+        break;
+      case RND_Z3:
+        complex_iexp(out,2*M_PI*int(out[RE]*3)/3);
+        break;
+      case RND_Z4:
+        z4Transform(out);
+        break;
+      case RND_GAUSS:
+        BoxMullerTransform(out,{0.0,0.0},{M_SQRT1_2,M_SQRT1_2});
+        break;
+      }
+  }
+
 }
 
 #endif

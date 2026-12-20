@@ -24,7 +24,7 @@ namespace nissa::nice
 {
   namespace
   {
-    /// Return outer coordinates in the SField's physical component order
+    /// Return outer coordinates in the TField's physical component order
     std::vector<size_t> outerCoordinates(const LineValue& line,
                                          const size_t iCopy,
                                          const size_t iSpin,
@@ -480,11 +480,11 @@ namespace nissa::nice
             CRASH("NICE non-spin-diluted contractions require source gamma 5");
       
       const size_t nGammaPairs=contraction.gammaList.size();
-      Tensor result({ScalarKind::Complex,
-                     {{StandardComp::GammaPair,CompSide::None,nGammaPairs},
+      Tensor result({{{StandardComp::GammaPair,CompSide::None,nGammaPairs},
                       {StandardComp::Time,CompSide::None,
                        static_cast<size_t>(glbSize[0])},
-                      {StandardComp::Copy,CompSide::None,backward.nCopies}}},
+                      {StandardComp::Copy,CompSide::None,backward.nCopies},
+                      {StandardComp::Complex}}},
                     MemorySpace::CPU);
       const size_t nSourceSpins=backward.diluteSpin?NDIRAC:1;
       const size_t nSourceColors=backward.diluteColor?NCOL:1;

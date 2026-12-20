@@ -4,6 +4,7 @@
 #include <base/field.hpp>
 #include <base/randomDistributions.hpp>
 #include <base/sitmo.hpp>
+#include <geometry/geometry_eo.hpp>
 #include <geometry/geometry_lx.hpp>
 #include <threads/threads.hpp>
 
@@ -68,16 +69,6 @@ namespace nissa
     }
     
     
-    /// Gets a number between [0;1)
-    ///
-    /// Consume two 32-bit words, low significance first, and clamp rounded unity
-    template <typename G>
-    INLINE_FUNCTION CUDA_HOST_AND_DEVICE
-    double getUniformDistributed(G&& g)
-    {
-      return uniformDouble(g);
-    }
-    
     /// Fill a specific site
     CUDA_HOST_AND_DEVICE
     void fillGlbSite(T& out,
@@ -88,7 +79,7 @@ namespace nissa
 	  auto view=
 	    getRngViewOnGlbSiteIRndReal(glblx,irnd_real);
 	  
-	  ((double*)out)[irnd_real]=getUniformDistributed(view);
+	  ((double*)out)[irnd_real]=uniformDouble(view);
 	}
     }
     
@@ -133,7 +124,7 @@ namespace nissa
 	    {
               auto view=
 		self.getRngViewOnGlbSiteIRndReal(glblxOfLoclx[site],iDeg);
-              out(site,iDeg)=self.getUniformDistributed(view);
+              out(site,iDeg)=uniformDouble(view);
             }
 	});
     }
@@ -229,6 +220,48 @@ namespace nissa
 #endif
     }
   };
+  
+  /// Fill complex-valued local sites from one immutable global-site-addressed reservation
+  /// A fixed-parity field uses the supplied parity; the reservation includes every global site
+  /// Clear inactive sites in the same pass, without a separate reset kernel
+  template <typename F,
+            typename T>
+  void fill_random_field(F& field,
+                         const FieldRngOf<T>& drawer,
+                         const rnd_t type,
+                         const int wall=-1,
+                         const int dir=0,
+                         const int parity=0)
+  {
+    static_assert(sizeof(T)%sizeof(complex)==0);
+    PAR(0,
+        field.nSites(),
+        CAPTURE(drawer,type,wall,dir,parity,
+                out=field.getWritable()),
+        site,
+        {
+          const int lx=(F::fieldCoverage==FULL_SPACE)?site:loclx_of_loceo[parity][site];
+          
+          if(wall<0 or glbCoordOfLoclx[lx][dir]==wall)
+            {
+              FieldRngOf<T> localDrawer=drawer;
+              T noise;
+              localDrawer.fillLocSite(noise,lx);
+	      
+	      complex* components=reinterpret_cast<complex*>(&noise);
+	      
+	      for(size_t c=0;c<sizeof(T)/sizeof(complex);c++)
+                {
+                  transform_random_complex(components[c],type);
+                  out(site,2*c)=components[c][RE];
+                  out(site,2*c+1)=components[c][IM];
+                }
+            }
+          else
+            for(int c=0;c<F::nInternalDegs;c++)
+              out(site,c)=0;
+        });
+  }
 }
 
 #endif

@@ -872,15 +872,7 @@ namespace nissa
     if(skip)
       return ;
     
-    source_filler.fillField(photon_eta);
-    
-    PAR(0,locVol,
-	CAPTURE(TO_WRITE(photon_eta)),
-	ivol,
-	{
-	  for(int mu=0;mu<NDIM;mu++)
-	    z4Transform(photon_eta[ivol][mu]);
-	});
+    fill_random_field(photon_eta,source_filler,RND_Z4);
   }
   
   //multiply for the Dirac operator

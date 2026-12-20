@@ -22,70 +22,11 @@
 
 namespace nissa
 {
-  //Random types
-  const int nrnd_type=7;
-  enum rnd_t{RND_ALL_PLUS_ONE,RND_ALL_MINUS_ONE,RND_UNIF,RND_Z2,RND_Z3,RND_Z4,RND_GAUSS};
-  const char rnd_t_str[nrnd_type][20]={"AllPlusOne","AllMinusOne","Unif","Z2","Z3","Z4","Gauss"};
-  
-  /// Transform a pair of uniform doubles into the requested complex noise
-  template <typename C>
-  CUDA_HOST_AND_DEVICE void transform_random_complex(C&& out,
-                                                     const rnd_t type)
-  {
-    switch(type)
-      {
-      case RND_ALL_PLUS_ONE: complex_put_to_real(out,1); break;
-      case RND_ALL_MINUS_ONE: complex_put_to_real(out,-1); break;
-      case RND_UNIF: out[IM]=0; break;
-      case RND_Z2: z2Transform(out); break;
-      case RND_Z3: complex_iexp(out,2*M_PI*int(out[RE]*3)/3); break;
-      case RND_Z4: z4Transform(out); break;
-      case RND_GAUSS: BoxMullerTransform(out,{0.0,0.0},{M_SQRT1_2,M_SQRT1_2}); break;
-      }
-  }
-  
   //Source type
   enum source_t{POINT_SOURCE,UNDILUTED_SOURCE,COLOR_DILUTED_SOURCE,SPIN_DILUTED_SOURCE,SPINCOLOR_DILUTED_SOURCE};
   
   /// Field random-number stream
   EXTERN_RANDOM FieldRngStream field_rng_stream;
-  
-  /// Fill complex-valued local sites from one immutable global-site-addressed reservation
-  /// A fixed-parity field uses the supplied parity; the reservation includes every global site
-  template <typename F,
-            typename T>
-  void fill_random_field(F& field,
-                         const FieldRngOf<T>& drawer,
-                         const rnd_t type,
-                         const int wall=-1,
-                         const int dir=0,
-                         const int parity=0)
-  {
-    static_assert(sizeof(T)%sizeof(complex)==0);
-    field.reset();
-    PAR(0,
-        field.nSites(),
-        CAPTURE(drawer,type,wall,dir,parity,
-                out=field.getWritable()),
-        site,
-        {
-          const int lx=(F::fieldCoverage==FULL_SPACE)?site:loclx_of_loceo[parity][site];
-          
-          if(wall<0 or glbCoordOfLoclx[lx][dir]==wall)
-            {
-              T noise;
-              auto localDrawer=drawer;
-              localDrawer.fillLocSite(noise,lx);
-              auto* components=reinterpret_cast<complex*>(&noise);
-              for(size_t c=0;c<sizeof(T)/sizeof(complex);c++)
-                {
-                  transform_random_complex(components[c],type);
-                  out(site,2*c)=components[c][RE];
-                  out(site,2*c+1)=components[c][IM];
-                }
-            }
-        });
-  }
   
   /// Stateful stream for scalar decisions, separate from the field stream
   EXTERN_RANDOM Sitmo::Rng scalar_rng;
