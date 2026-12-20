@@ -111,6 +111,10 @@ namespace nissa
   void get_MPI_rank();
   void get_MPI_local_rank_nranks();
   void init_MPI_thread(int narg,char **arg);
+  
+  /// Check that the MPI library loaded at runtime accepts device buffers when nissa was configured to pass them
+  void check_cuda_aware_MPI();
+  
   void define_MPI_types();
   void create_MPI_cartesian_grid();
   // Abort all ranks with the supplied process failure status

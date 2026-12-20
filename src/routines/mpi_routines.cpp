@@ -4,6 +4,9 @@
 
 #ifdef USE_MPI
 # include <mpi.h>
+# if __has_include(<mpi-ext.h>)
+#  include <mpi-ext.h>
+# endif
 #endif
 
 #include <limits>
@@ -65,6 +68,28 @@ namespace nissa
  #else
     MPI_Init(&narg,&arg);
  #endif
+#endif
+  }
+  
+  void check_cuda_aware_MPI()
+  {
+#if defined(USE_MPI) and defined(ENABLE_CUDA_AWARE_MPI)
+    // Stays -1 when the library offers no runtime query
+    int support=-1;
+    
+ #if defined(OMPI_HAVE_MPI_EXT_CUDA) and OMPI_HAVE_MPI_EXT_CUDA
+    support=MPIX_Query_cuda_support();
+ #elif defined(MPIX_GPU_SUPPORT_CUDA)
+    MPIX_GPU_query_support(MPIX_GPU_SUPPORT_CUDA,&support);
+ #endif
+    
+    MASTER_PRINTF("Cuda-aware MPI requested, runtime support: %s\n",
+                  support==1?"yes":(support==0?"no":"not reported by the MPI library"));
+    
+    // A single rank exchanges no device buffers, so it can run anyway
+    if(support==0 and nranks>1)
+      CRASH("nissa was configured for cuda-aware MPI, but the MPI library reports no cuda support at runtime: "
+            "enable GPU support in MPI (e.g. MPICH_GPU_SUPPORT_ENABLED=1 on Cray) or reconfigure with --disable-cuda-aware-mpi");
 #endif
   }
   

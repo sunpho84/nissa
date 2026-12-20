@@ -166,6 +166,8 @@ namespace nissa
     //define all derived MPI types
     define_MPI_types();
     
+    check_cuda_aware_MPI();
+    
 #ifdef USE_CUDA
     init_cuda();
     tryLoadTunedKernelsInfo();

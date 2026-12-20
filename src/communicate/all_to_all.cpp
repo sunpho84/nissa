@@ -329,6 +329,22 @@ namespace nissa
 		  memcpy(out_buf+iel_out*bps,(char*)in+source[iel_out]*bps,bps);
 		});
     
+#if defined(USE_CUDA) and not defined(ENABLE_CUDA_AWARE_MPI)
+    // MPI cannot read device memory, so the exchange goes through host copies of the buffers
+    char* outMpiBuf=
+      memoryManager<MemorySpace::CPU>()->provide<char>(nel_out*bps);
+    
+    char* inMpiBuf=
+      memoryManager<MemorySpace::CPU>()->provide<char>(nel_in*bps);
+    
+    DECRYPT_CUDA_ERROR(cudaMemcpy(outMpiBuf,out_buf,nel_out*bps,cudaMemcpyDeviceToHost),
+		       "staging %zu bytes to send on the host",nel_out*bps);
+#else
+    char* outMpiBuf=out_buf;
+    
+    char* inMpiBuf=in_buf;
+#endif
+    
     /// Returns the argument after checking that does not exceed the max count
     const auto check_not_above_max_count=
       [](const size_t& n)
@@ -345,7 +361,7 @@ namespace nissa
     for(int irank_fr=0;irank_fr<nranks_fr;irank_fr++)
       if(list_ranks_fr[irank_fr]!=rank)
 	{
-	  MPI_Irecv(in_buf+in_buf_off_per_rank[irank_fr]*bps,
+	  MPI_Irecv(inMpiBuf+in_buf_off_per_rank[irank_fr]*bps,
 		    check_not_above_max_count(nper_rank_fr[irank_fr]*bps),
 		    MPI_CHAR,
 		    list_ranks_fr[irank_fr],
@@ -360,7 +376,7 @@ namespace nissa
     for(int irank_to=0;irank_to<nranks_to;irank_to++)
       if(list_ranks_to[irank_to]!=rank)
 	{
-	  MPI_Isend(out_buf+out_buf_off_per_rank[irank_to]*bps,
+	  MPI_Isend(outMpiBuf+out_buf_off_per_rank[irank_to]*bps,
 		    check_not_above_max_count(nper_rank_to[irank_to]*bps),
 		    MPI_CHAR,
 		    list_ranks_to[irank_to],
@@ -389,6 +405,22 @@ namespace nissa
     
     // MASTER_PRINTF("waiting for %d reqs\n",ireq);
     MPI_Waitall(ireq,req_list.data(),MPI_STATUS_IGNORE);
+    
+#if defined(USE_CUDA) and not defined(ENABLE_CUDA_AWARE_MPI)
+    // Upload only the received segments, the local one was already copied on the device
+    for(int irank_fr=0;irank_fr<nranks_fr;irank_fr++)
+      if(list_ranks_fr[irank_fr]!=rank)
+	{
+	  const size_t offset=in_buf_off_per_rank[irank_fr]*bps;
+	  const size_t size=nper_rank_fr[irank_fr]*bps;
+	  DECRYPT_CUDA_ERROR(cudaMemcpy(in_buf+offset,inMpiBuf+offset,size,cudaMemcpyHostToDevice),
+			     "uploading %zu received bytes from rank %d",size,list_ranks_fr[irank_fr]);
+	}
+    
+    memoryManager<MemorySpace::CPU>()->release(outMpiBuf);
+    
+    memoryManager<MemorySpace::CPU>()->release(inMpiBuf);
+#endif
     
     const int* dest=in_buf_dest;
     
