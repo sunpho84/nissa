@@ -281,23 +281,17 @@ AC_MSG_RESULT([with memory layout... ${with_memory_layout}])
 SUMMARY_RESULT="$SUMMARY_RESULT
 memory layout            : $with_memory_layout"
 
-#cuda-aware mpi
-AC_ARG_ENABLE(cuda-aware-mpi,
-	AS_HELP_STRING([--enable-cuda-aware-mpi],[Enable cuda-aware-mpi]),
-	enable_cuda_aware_mpi="${enableval}",
-	if test "$THREADS_TYPE" == "CUDA_THREADS"
-	then
-		enable_cuda_aware_mpi="yes"
-	else
-		enable_cuda_aware_mpi="no"
-	fi)
-if test "$enable_cuda_aware_mpi" == "yes"
+#cuda-aware mpi: auto by default with cuda threads, see m4/ax_cuda_aware_mpi.m4
+if test "$THREADS_TYPE" == "CUDA_THREADS" -a "$enable_MPI" == "yes"
 then
-	AC_DEFINE([ENABLE_CUDA_AWARE_MPI],1,[Enable cuda-aware mpi])
+	cuda_aware_mpi_default="auto"
+else
+	cuda_aware_mpi_default="no"
 fi
-AC_MSG_RESULT([enable cuda aware mpi... ${enable_cuda_aware_mpi}])
+AX_CUDA_AWARE_MPI([$cuda_aware_mpi_default],
+	[AC_DEFINE([ENABLE_CUDA_AWARE_MPI],1,[Enable cuda-aware mpi])])
 SUMMARY_RESULT="$SUMMARY_RESULT
-cuda-aware mpi          : $enable_cuda_aware_mpi"
+cuda-aware mpi          : $enable_cuda_aware_mpi (MPI headers: ${ax_cv_mpi_cuda_support:-not checked})"
 
 ####################################
 
