@@ -17,7 +17,9 @@ namespace nissa
     /// Log of the absolute determinant of a six-component chiral block, by pivoted elimination
     ///
     /// The block is overwritten: it is read as an n*n matrix with row=spin*NCOL+colour
-    CUDA_HOST_AND_DEVICE double log_abs_clover_block_det(halfspincolor_halfspincolor& block)
+    ///
+    /// Marked maybe_unused since clangd does not see its use inside the PAR body
+    [[maybe_unused]] CUDA_HOST_AND_DEVICE double log_abs_clover_block_det(halfspincolor_halfspincolor& block)
     {
       constexpr int n=NDIRAC*NCOL/2;
       

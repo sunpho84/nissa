@@ -4,7 +4,6 @@
 
 #include "hmc/fermions/rootst_eoimpr_quark_force.hpp"
 #include "hmc/fermions/roottm_clov_eoimpr_quark_force.hpp"
-#include "hmc/gauge/clover_det_force.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/multipseudo/quark_force.hpp"
 #include "hmc/theory_pars.hpp"
@@ -71,20 +70,18 @@ namespace nissa
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
 		summ_the_roottm_clov_eoimpr_quark_force(F,
-		                                      conf,
-		                                      std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),
-		                                      bf,
-		                                      app,
-		                                      q,
-		                                      residue);
+							conf,
+							std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),
+							bf,
+							app,
+							q,
+							residue,
+							ipf==0);
 		break;
 	      default:
 		CRASH("unknown discretization");
 	      }
 	  }
-        
-        if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV and q.cSW!=0)
-          add_clover_determinant_force(F,conf,bf,q);
       }
   }
   

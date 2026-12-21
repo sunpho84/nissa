@@ -8,15 +8,19 @@
 
 namespace nissa
 {
-  /// Accumulate the exact-pair cSW=0 hopping derivative on final smeared links
-  /// Pull back fixed boundary/background phases; leave smearing remap and final link/TA to the caller
+  /// Accumulate the exact-pair derivative, hopping and clover terms, on final smeared links
+  ///
+  /// With addDeterminant the even-block determinant derivative is included too: pass it
+  /// once per pair. Pull back fixed boundary/background phases; leave smearing remap and
+  /// final link/TA to the caller
   void summ_the_roottm_clov_eoimpr_quark_force(EoField<quad_su3>& F,
                                              EoField<quad_su3>& conf,
                                              const OddField<spincolor>& pf,
                                              const EoField<quad_u1>& u1b,
                                              const rat_approx_t& appr,
                                              const quark_content_t& q,
-                                             const double residue);
+                                             const double residue,
+                                             const bool addDeterminant);
 }
 
 #endif

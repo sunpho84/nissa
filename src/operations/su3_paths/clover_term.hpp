@@ -93,7 +93,37 @@ namespace nissa
     chromo_operator_include_cSW(Cl,cSW);
   }
   
-  CUDA_HOST_AND_DEVICE void fill_point_twisted_clover_term(halfspincolor_halfspincolor out,int x_high_low,const clover_term_t C,double mass,double kappa);
+  /// Fill the 6x6 twisted clover block of the given chirality
+  ///
+  /// The clover term may be a strided site view: only the two components of the chirality are read
+  template <typename O,
+	    typename C>
+  CUDA_HOST_AND_DEVICE INLINE_FUNCTION
+  void fill_point_twisted_clover_term(O&& out,
+				      const int x_high_low,
+				      const C& Cl,
+				      const double mass,
+				      const double kappa)
+  {
+    const auto c0=Cl[2*x_high_low];
+    const auto c1=Cl[2*x_high_low+1];
+    UNROLL_FOR_ALL_COLS(ic1)
+      UNROLL_FOR_ALL_COLS(ic2)
+	UNROLL_FOR_RI(ri)
+	  {
+	    const double sign=(ri==RE)?1:-1;
+	    out[0][ic1][0][ic2][ri]=c0[ic1][ic2][ri];
+	    out[1][ic1][0][ic2][ri]=c1[ic1][ic2][ri];
+	    out[0][ic1][1][ic2][ri]=sign*c1[ic2][ic1][ri];
+	    out[1][ic1][1][ic2][ri]=-c0[ic1][ic2][ri];
+	  }
+    
+    const complex diagonal={1/(2*kappa),(x_high_low==0)?mass:-mass};
+    for(int id=0;id<NDIRAC/2;id++)
+      UNROLL_FOR_ALL_COLS(ic)
+	complex_summassign(out[id][ic][id][ic],diagonal);
+  }
+  
   CUDA_HOST_AND_DEVICE void apply_point_diag_plus_clover_term_to_halfspincolor(halfspincolor out,complex diag,clover_term_t Cl,halfspincolor in);
   // CUDA_HOST_AND_DEVICE void apply_point_diag_plus_clover_term_to_halfspincolor_128(halfspincolor_128 out,complex& diag,clover_term_t Cl,halfspincolor_128 in);
   // CUDA_HOST_AND_DEVICE void unsafe_apply_point_chromo_operator_to_spincolor_128(spincolor_128 out,clover_term_t Cl,spincolor_128 in);

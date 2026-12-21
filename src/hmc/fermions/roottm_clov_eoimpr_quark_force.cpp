@@ -24,7 +24,8 @@ namespace nissa
                                              const EoField<quad_u1>& u1b,
                                              const rat_approx_t& appr,
                                              const quark_content_t& q,
-                                             const double residue)
+                                             const double residue,
+                                             const bool addDeterminant)
   {
     if(appr.den==0 or appr.num!=-appr.den)
       CRASH("Twisted-clover force currently supports one pseudofermion per degenerate pair");
@@ -77,7 +78,7 @@ namespace nissa
     Y.updateHalo();
     
     if(q.cSW!=0)
-      add_clover_pseudofermion_force(F,conf,u1b,q.cSW,X,Y);
+      add_clover_force(F,conf,u1b,q.cSW,X,Y,inverse,addDeterminant);
     
     // Restore V before accumulating dS/dV: W=zV contributes a fixed scalar phase z
     rem_backfield_without_stagphases_from_conf(conf,u1b);
