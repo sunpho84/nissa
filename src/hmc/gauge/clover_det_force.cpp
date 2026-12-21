@@ -1,156 +1,304 @@
 #ifdef HAVE_CONFIG_H
- #include "config.hpp"
+# include "config.hpp"
 #endif
 
-#include "base/vectors.hpp"
+#include "hmc/gauge/clover_det_force.hpp"
+
 #include "geometry/geometry_eo.hpp"
+#include "hmc/backfield.hpp"
 #include "new_types/su3_op.hpp"
-#include "linalgs/linalgs.hpp"
-#include "threads/threads.hpp"
 #include "operations/su3_paths/clover_term.hpp"
-#include "hmc/quark_pars.hpp"
+#include "threads/threads.hpp"
 
 namespace nissa
 {
-  void clover_det_force(eo_ptr<quad_su3> F,std::vector<quark_content_t> quark_content,eo_ptr<quad_su3> eo_conf)
+  namespace
   {
-    CRASH("reimplement");
-    // bool need=false;
-    // for(auto& q : quark_content)
-    //   need|=(q.cSW!=0);
+    /// Add scale*x*conj(y) to one colour-matrix entry
+    template <typename G,
+              typename X,
+              typename Y>
+    CUDA_HOST_AND_DEVICE void add_outer(G&& g,
+                                        const int row,
+                                        const int col,
+                                        const X& x,
+                                        const Y& y,
+                                        const double scale)
+    {
+      g[row][col][RE]+=scale*(x[RE]*y[RE]+x[IM]*y[IM]);
+      g[row][col][IM]+=scale*(x[IM]*y[RE]-x[RE]*y[IM]);
+    }
     
-    // if(need)
-    //   {
-	
-    // 	//Prepare clover
-    // 	eo_ptr<clover_term_t> Cl;
-    // 	for(int eo=0;eo<2;eo++)
-    // 	  Cl[eo]=nissa_malloc("Cl",locVolh,clover_term_t);
-    // 	chromo_operator(Cl,eo_conf);
-	
-    // 	eo_ptr<inv_clover_term_t> invCl;
-    // 	for(int eo=0;eo<2;eo++)
-    // 	  invCl[eo]=nissa_malloc("invCl",locVolh,inv_clover_term_t);
-	
-    // 	as2t_su3 *insertion=nissa_malloc("insertion",locVolh+bord_volh+edge_volh,as2t_su3);
-    // 	for(auto& q : quark_content)
-    // 	  {
-    // 	    const double cSW=q.cSW;
-	    
-    // 	    if(cSW)
-    // 	      {
-    // 		chromo_operator_include_cSW(Cl,q.cSW);
-		
-    // 		for(int eo=0;eo<2;eo++)
-    // 		  invert_twisted_clover_term(invCl[eo],q.mass,q.kappa,Cl[eo]);
-		
-    // 		/////////////////////////////////////////////////////////////////
-		
-    // 		NISSA_PARALLEL_LOOP(jeo,0,locVolh)
-    // 		  {
-    // 		    for(int mu=0;mu<NDIM;mu++)
-    // 		      for(int nu=mu+1;nu<NDIM;nu++)
-    // 			{
-    // 			  int ipair=edge_numb[mu][nu];
-    // 			  dirac_matr m=dirac_prod(base_gamma[igamma_of_mu[mu]],base_gamma[igamma_of_mu[nu]]);
-			  
-    // 			  su3& ins=insertion[jeo][ipair];
-			  
-    // 			  for(int ic1=0;ic1<NCOL;ic1++)
-    // 			    for(int ic2=0;ic2<NCOL;ic2++)
-    // 			      {
-    // 				complex_put_to_zero(ins[ic1][ic2]);
-				
-    // 				for(int x_high_low=0;x_high_low<2;x_high_low++)
-    // 				  for(int iw=0;iw<NDIRAC/2;iw++)
-    // 				    {
-    // 				      int id=2*x_high_low+iw;
-    // 				      complex& c=m.entr[id];
-    // 				      int jd=m.pos[id];
-    // 				      int jw=jd-2*x_high_low;
-				      
-    // 				      complex_summ_the_prod(ins[ic1][ic2],c,invCl[EVN][jeo][x_high_low][jw][ic1][iw][ic2]);
-    // 				    }
-    // 			      }
-			  
-    // 			  su3_anti_hermitian_part(ins,ins);
-    // 			}
-    // 		  }
-    // 		NISSA_PARALLEL_LOOP_END;
-		
-    // 		set_borders_invalid(insertion);
-		
-    // 		//communicate_e o_as2t_su3_edges(cl_insertion[]);
-		
-    // 		for(int eo=0;eo<2;eo++)
-    // 		  NISSA_PARALLEL_LOOP(ieo,0,locVolh)
-    // 		    {
-    // 		      for(int mu=0;mu<NDIM;mu++)
-    // 			{
-    // 			  su3 contr;
-    // 			  su3_put_to_zero(contr);
-			  
-    // 			  for(int inu=0;inu<NDIM-1;inu++)
-    // 			    {
-    // 			      int nu=perp_dir[mu][inu];
-			      
-    // 			      int xpmu=loceo_neighup[eo][ieo][mu];
-    // 			      int xmnu=loceo_neighdw[eo][ieo][nu];
-    // 			      int xpnu=loceo_neighup[eo][ieo][nu];
-    // 			      int xpmumnu=loceo_neighdw[!eo][xpmu][nu];
-    // 			      int xpmupnu=loceo_neighup[!eo][xpmu][nu];
-			      
-    // 			      int ipair=edge_numb[mu][nu];
-			      
-    // 			      for(int i=0;i<2;i++)
-    // 				{
-    // 				  su3 u;
-				  
-    // 				  double sign;
-    // 				  if(mu<nu) sign=+1.0;
-    // 				  else       sign=-1.0;
-				  
-    // 				  su3_put_to_diag(u,sign);
-    // 				  if(i==0 and eo==ODD) safe_su3_prod_su3(u,u,insertion[xpmu][ipair]);
-    // 				  safe_su3_prod_su3(u,u,eo_conf[!eo][xpmu][nu]);
-    // 				  if(i==0 and eo==EVN) safe_su3_prod_su3(u,u,insertion[xpmupnu][ipair]);
-    // 				  safe_su3_prod_su3_dag(u,u,eo_conf[!eo][xpnu][mu]);
-    // 				  if(i==1 and eo==ODD) safe_su3_prod_su3(u,u,insertion[xpnu][ipair]);
-    // 				  safe_su3_prod_su3_dag(u,u,eo_conf[eo][ieo][nu]);
-    // 				  if(i==1 and eo==EVN) safe_su3_prod_su3(u,u,insertion[ieo][ipair]);
-				  
-    // 				  su3_summassign(contr,u);
-				  
-    // 				  su3 v;
-				  
-    // 				  su3_put_to_diag(v,sign);
-    // 				  if(i==0 and eo==ODD) safe_su3_prod_su3(v,v,insertion[xpmu][ipair]);
-    // 				  safe_su3_prod_su3_dag(v,v,eo_conf[eo][xpmumnu][nu]);
-    // 				  if(i==0 and eo==EVN) safe_su3_prod_su3(v,v,insertion[xpmumnu][ipair]);
-    // 				  safe_su3_prod_su3_dag(v,v,eo_conf[!eo][xmnu][mu]);
-    // 				  if(i==1 and eo==ODD) safe_su3_prod_su3(v,v,insertion[xmnu][ipair]);
-    // 				  safe_su3_prod_su3(v,v,eo_conf[!eo][xmnu][nu]);
-    // 				  if(i==1 and eo==EVN) safe_su3_prod_su3(v,v,insertion[ieo][ipair]);
-				  
-    // 				  su3_subtassign(contr,v);
-    // 				}
-    // 			    }
-			  
-    // 			  su3_prodassign_double(contr,-cSW/4);
-    // 			}
-    // 		    }
-    // 		NISSA_PARALLEL_LOOP_END;
-		
-    // 		chromo_operator_remove_cSW(Cl,q.cSW);
-    // 	      }
-    // 	  }
-    // 	nissa_free(insertion);
-	
-    // 	for(int eo=0;eo<2;eo++)
-    // 	  {
-    // 	    nissa_free(Cl[eo]);
-    // 	    nissa_free(invCl[eo]);
-    // 	  }
-    //   }
+    /// Entry of the gradient with respect to the leaf sum P of one plaquette orientation
+    ///
+    /// Adjoint of the chromo decomposition, with P ordered by edge_numb: 01,02,03,12,13,23
+    /// C0=i(P3-P2), C1=P1+P4+i(P5-P0), C2=i(P3+P2), C3=P4-P1+i(P5+P0)
+    template <typename G>
+    CUDA_HOST_AND_DEVICE void chromo_adjoint_entry(complex out,
+                                                   const G& g,
+                                                   const int pair,
+                                                   const int row,
+                                                   const int col)
+    {
+      const auto& c0=g[0][row][col];
+      const auto& c1=g[1][row][col];
+      const auto& c2=g[2][row][col];
+      const auto& c3=g[3][row][col];
+      switch(pair)
+        {
+        case 0:
+          out[RE]=-c1[IM]+c3[IM];
+          out[IM]=c1[RE]-c3[RE];
+          break;
+        case 1:
+          out[RE]=c1[RE]-c3[RE];
+          out[IM]=c1[IM]-c3[IM];
+          break;
+        case 2:
+          out[RE]=-c0[IM]+c2[IM];
+          out[IM]=c0[RE]-c2[RE];
+          break;
+        case 3:
+          out[RE]=c0[IM]+c2[IM];
+          out[IM]=-c0[RE]-c2[RE];
+          break;
+        case 4:
+          out[RE]=c1[RE]+c3[RE];
+          out[IM]=c1[IM]+c3[IM];
+          break;
+        case 5:
+          out[RE]=c1[IM]+c3[IM];
+          out[IM]=-c1[RE]-c3[RE];
+          break;
+        }
+    }
+    
+    /// Convert the gradient with respect to the clover components into the leaf insertions
+    ///
+    /// The clover factor -cSW/4 and the leaf projection P=(L-L^dagger)/4 are both included,
+    /// hence G_L=-cSW*(G_P-G_P^dagger)/16
+    template <typename G,
+              typename I>
+    CUDA_HOST_AND_DEVICE void clover_to_leaf_insertion(I&& insertion,
+                                                       const G& g,
+                                                       const double cSW)
+    {
+      const double scale=-cSW/16;
+      for(int pair=0;pair<6;pair++)
+        for(int row=0;row<NCOL;row++)
+          for(int col=0;col<NCOL;col++)
+            {
+              complex direct,transposed;
+              chromo_adjoint_entry(direct,g,pair,row,col);
+              chromo_adjoint_entry(transposed,g,pair,col,row);
+              insertion[pair][row][col][RE]=scale*(direct[RE]-transposed[RE]);
+              insertion[pair][row][col][IM]=scale*(direct[IM]+transposed[IM]);
+            }
+    }
+    
+    /// Gather the four cyclic clover leaves for each plaquette touching this link
+    ///
+    ///       b+c <---- b+a+c
+    ///        |          ^
+    ///        v          |
+    ///        b ---->  b+a
+    ///
+    /// Edges 0,1,2,3 follow this oriented loop; each corner starts a cyclic leaf
+    template <typename U,
+              typename I>
+    CUDA_HOST_AND_DEVICE void point_clover_loop_force(su3 force,
+                                                      const U& links,
+                                                      const I& insertion,
+                                                      const int x,
+                                                      const int dir)
+    {
+      su3_put_to_zero(force);
+      for(int other=0;other<NDIM;other++)
+        if(other!=dir)
+          {
+            const int a=(dir<other)?dir:other;
+            const int b=(dir<other)?other:dir;
+            const int pair=edge_numb[a][b];
+            for(int side=0;side<2;side++)
+              {
+                const int base=
+                  (side==0)?x:loclxNeighdw[x][other];
+                const int target=
+                  (dir==a)?((side==0)?0:2):((side==0)?3:1);
+                const int corners[4]={base,
+                                      loclxNeighup[base][a],
+                                      loclxNeighup[loclxNeighup[base][a]][b],
+                                      loclxNeighup[base][b]};
+                su3 edges[4];
+                su3_copy(edges[0],links[base][a]);
+                su3_copy(edges[1],links[corners[1]][b]);
+                unsafe_su3_hermitian(edges[2],links[corners[3]][a]);
+                unsafe_su3_hermitian(edges[3],links[base][b]);
+                for(int corner=0;corner<4;corner++)
+                  {
+                    const int position=(target-corner+4)%4;
+                    su3 before,after;
+                    su3_put_to_diag_double(before,1);
+                    su3_put_to_diag_double(after,1);
+                    for(int i=0;i<position;i++)
+                      safe_su3_prod_su3(before,before,edges[(corner+i)%4]);
+                    for(int i=position+1;i<4;i++)
+                      safe_su3_prod_su3(after,after,edges[(corner+i)%4]);
+                    
+                    // Edges 0,1 run along the link: after*G^dagger*before; edges 2,3 against it: before^dagger*G*after^dagger
+                    const auto& gradient=insertion[corners[corner]][pair];
+                    su3 temporary,contribution;
+                    if(target<2)
+                      {
+                        unsafe_su3_prod_su3_dag(temporary,after,gradient);
+                        unsafe_su3_prod_su3(contribution,temporary,before);
+                      }
+                    else
+                      {
+                        unsafe_su3_dag_prod_su3(temporary,before,gradient);
+                        unsafe_su3_prod_su3_dag(contribution,temporary,after);
+                      }
+                    su3_summassign(force,contribution);
+                  }
+              }
+          }
+    }
+    
+    /// Add the force of the clover loops carrying the given leaf insertions, multiplied by the phases
+    void add_clover_loop_force(EoField<quad_su3>& force,
+                               const EoField<quad_su3>& conf,
+                               const EoField<quad_u1>& phase,
+                               const LxField<as2t_su3>& insertion)
+    {
+      LxField<quad_su3> links("clover force links",WITH_HALO_EDGES);
+      paste_eo_parts_into_lx_vector(links,conf);
+      links.updateEdges();
+      insertion.updateEdges();
+      
+      LxField<quad_su3> lxForce("clover loop force");
+      PAR(0,
+          locVol,
+          CAPTURE(TO_READ(links),
+                  TO_READ(insertion),
+                  TO_WRITE(lxForce)),
+          x,
+          {
+            for(int dir=0;dir<NDIM;dir++)
+              point_clover_loop_force(lxForce[x][dir],links,insertion,x,dir);
+          });
+      
+      EoField<quad_su3> eoForce("clover loop force eo");
+      split_lx_vector_into_eo_parts(eoForce,lxForce);
+      for(int parity=0;parity<2;parity++)
+        PAR(0,
+            locVolh,
+            CAPTURE(parity,
+                    TO_WRITE(force),
+                    TO_READ(eoForce),
+                    TO_READ(phase)),
+            site,
+            {
+              for(int dir=0;dir<NDIM;dir++)
+                su3_summ_the_prod_complex(force[parity][site][dir],eoForce[parity][site][dir],phase[parity][site][dir]);
+            });
+    }
+  }
+  
+  void add_clover_pseudofermion_force(EoField<quad_su3>& force,
+                                      const EoField<quad_su3>& phasedConf,
+                                      const EoField<quad_u1>& phase,
+                                      const double cSW,
+                                      const EoField<spincolor>& X,
+                                      const EoField<spincolor>& Y)
+  {
+    LxField<as2t_su3> insertion("clover pseudofermion insertion",WITH_HALO_EDGES);
+    for(int parity=0;parity<2;parity++)
+      PAR(0,
+          locVolh,
+          CAPTURE(parity,
+                  cSW,
+                  TO_READ(X),
+                  TO_READ(Y),
+                  TO_WRITE(insertion)),
+          site,
+          {
+            const auto& x=X[parity][site];
+            const auto& y=Y[parity][site];
+            clover_term_t gradient;
+            for(int component=0;component<4;component++)
+              su3_put_to_zero(gradient[component]);
+            
+            // Spins 2*chirality and 2*chirality+1 form the chiral block of components 2*chirality, 2*chirality+1
+            for(int row=0;row<NCOL;row++)
+              for(int col=0;col<NCOL;col++)
+                for(int chirality=0;chirality<2;chirality++)
+                  {
+                    const int spin=2*chirality;
+                    const double scale=(chirality==0)?-2:2;
+                    add_outer(gradient[2*chirality],row,col,x[spin][row],y[spin][col],scale);
+                    add_outer(gradient[2*chirality],row,col,x[spin+1][row],y[spin+1][col],-scale);
+                    add_outer(gradient[2*chirality+1],row,col,x[spin+1][row],y[spin][col],scale);
+                    add_outer(gradient[2*chirality+1],row,col,y[spin+1][row],x[spin][col],scale);
+                  }
+            clover_to_leaf_insertion(insertion[loclx_of_loceo[parity][site]],gradient,cSW);
+          });
+    
+    add_clover_loop_force(force,phasedConf,phase,insertion);
+  }
+  
+  void add_clover_determinant_force(EoField<quad_su3>& force,
+                                    EoField<quad_su3>& conf,
+                                    const EoField<quad_u1>& phase,
+                                    const quark_content_t& q)
+  {
+    if(q.cSW!=0)
+      {
+        if(q.deg!=2)
+          CRASH("Clover determinant force currently supports a degenerate pair");
+        
+        add_backfield_without_stagphases_to_conf(conf,phase);
+        EoField<clover_term_t> clover("determinant force clover");
+        clover_term(clover,q.cSW,conf);
+        EvnField<inv_clover_term_t> inverse("determinant force even inverse");
+        invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
+        
+        // The pair action -2*log|det T| varies by -2*Re Tr(T^-1*delta T): contract the inverse with the spin structure of each component
+        LxField<as2t_su3> insertion("clover determinant insertion",WITH_HALO_EDGES);
+        insertion.reset();
+        PAR(0,
+            locVolh,
+            CAPTURE(cSW=q.cSW,
+                    TO_READ(inverse),
+                    TO_WRITE(insertion)),
+            site,
+            {
+              clover_term_t gradient;
+              for(int component=0;component<4;component++)
+                su3_put_to_zero(gradient[component]);
+              
+              for(int row=0;row<NCOL;row++)
+                for(int col=0;col<NCOL;col++)
+                  for(int chirality=0;chirality<2;chirality++)
+                    {
+                      const auto& block=inverse[site][chirality];
+                      const int diag=2*chirality;
+                      const int off=diag+1;
+                      for(int spin=0;spin<2;spin++)
+                        {
+                          const double sign=(spin==0)?-2:2;
+                          gradient[diag][row][col][RE]+=sign*block[spin][col][spin][row][RE];
+                          gradient[diag][row][col][IM]-=sign*block[spin][col][spin][row][IM];
+                        }
+                      const auto& lower=block[0][col][1][row];
+                      const auto& upper=block[1][row][0][col];
+                      gradient[off][row][col][RE]-=2*(lower[RE]+upper[RE]);
+                      gradient[off][row][col][IM]-=2*(-lower[IM]+upper[IM]);
+                    }
+              clover_to_leaf_insertion(insertion[loclx_of_loceo[EVN][site]],gradient,cSW);
+            });
+        
+        add_clover_loop_force(force,conf,phase,insertion);
+        rem_backfield_without_stagphases_from_conf(conf,phase);
+      }
   }
 }

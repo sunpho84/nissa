@@ -6,8 +6,10 @@
 
 namespace nissa
 {
-  double clover_det_action(const std::vector<quark_content_t>& quark_content,
-			   const EoField<quad_su3>& conf);
+  /// Gauge-dependent local determinant of the eliminated even block, once per pair
+  double clover_det_action(const std::vector<quark_content_t>& quarks,
+                           EoField<quad_su3>& conf,
+                           const std::vector<EoField<quad_u1>>& phases);
 }
 
 #endif

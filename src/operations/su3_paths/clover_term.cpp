@@ -226,7 +226,7 @@ namespace nissa
   //   su3_subt_the_prod_color_128(out[1],Cl[0],in[1]);
   // }
   
-  CUDA_HOST_AND_DEVICE void fill_point_twisted_clover_term(halfspincolor_halfspincolor out,int x_high_low,clover_term_t C,double mass,double kappa)
+  CUDA_HOST_AND_DEVICE void fill_point_twisted_clover_term(halfspincolor_halfspincolor out,int x_high_low,const clover_term_t C,double mass,double kappa)
   {
     // halfspincolor_halfspincolor out_sure;
     // for(int id1=0;id1<NDIRAC/2;id1++)

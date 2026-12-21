@@ -172,7 +172,7 @@ namespace nissa
     
     /// Clover determinant action
     const double cl_det_action=
-      clover_det_action(theory_pars.quarks,sme_conf);
+      clover_det_action(theory_pars.quarks,sme_conf,theory_pars.backfield);
     if(cl_det_action)
       VERBOSITY_LV1_MASTER_PRINTF("Clover determinant action: %16.16lg\n",cl_det_action);
     
