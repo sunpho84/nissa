@@ -28,14 +28,31 @@ namespace nissa
 				 const double& mu,
 				 const OddField<spincolor>& in);
   
-  void tmDkern_eoprec_eos_put_together_and_include_gamma5(OddField<spincolor>& out,
-							  const OddField<spincolor>& temp);
+  /// Combine the hopping and diagonal parts of the kernel, including gamma5
+  template <typename F>
+  void tmDkern_eoprec_eos_put_together_and_include_gamma5(OddField<SpinColor<F>>& out,
+							  const OddField<SpinColor<F>>& temp)
+  {
+    PAR(0,locVolh,
+	CAPTURE(TO_WRITE(out),
+		TO_READ(temp)),ivol,
+	{
+	  for(int id=0;id<NDIRAC/2;id++)
+	    for(int ic=0;ic<NCOL;ic++)
+	      for(int ri=0;ri<2;ri++)
+		{ //gamma5 is explicitely implemented
+		  out[ivol][id  ][ic][ri]=+temp[ivol][id  ][ic][ri]-out[ivol][id  ][ic][ri]*0.25f;
+		  out[ivol][id+NDIRAC/2][ic][ri]=-temp[ivol][id+NDIRAC/2][ic][ri]+out[ivol][id+2][ic][ri]*0.25f;
+		}
+	});
+  }
   
   /// Apply even-odd or odd-even part of tmD, multiplied by -2
   template <typename O,
-	    typename I>
+	    typename I,
+	    typename F>
   void tmn2Deo_or_tmn2Doe_eos_no_anis(O& out,
-				      const EoField<quad_su3>& conf,
+				      const EoField<QuadSu3<F>>& conf,
 				      const I& in)
   {
     constexpr int xPar=O::fieldCoverage;
@@ -54,7 +71,7 @@ namespace nissa
 	  
 	  for(int mu=0;mu<NDIM;mu++)
 	    {
-	      color temp_c0,temp_c1,temp_c2,temp_c3;
+	      Color<F> temp_c0,temp_c1,temp_c2,temp_c3;
 	      
 	      //Forward
 	      const int Xup=O::locNeighup(X,mu);
@@ -157,9 +174,10 @@ namespace nissa
   
   /// Apply even-odd or odd-even part of tmD, multiplied by -2
   template <typename O,
-	    typename I>
+	    typename I,
+	    typename F>
   void tmn2Deo_or_tmn2Doe_eos_anis_also_Wilson(O& out,
-					       const EoField<quad_su3>& conf,
+					       const EoField<QuadSu3<F>>& conf,
 					       const double& anis,
 					       const I& in)
   {
@@ -180,7 +198,7 @@ namespace nissa
 	  
 	  for(int mu=0;mu<NDIM;mu++)
 	    {
-	      color temp_c0,temp_c1,temp_c2,temp_c3;
+	      Color<F> temp_c0,temp_c1,temp_c2,temp_c3;
 	      
 	      //Forward
 	      const int Xup=O::locNeighup(X,mu);
@@ -295,9 +313,10 @@ namespace nissa
   
   /// Apply even-odd or odd-even part of tmD, multiplied by -2
   template <typename O,
-	    typename I>
+	    typename I,
+	    typename F>
   void tmn2Deo_or_tmn2Doe_eos_anis(O& out,
-				   const EoField<quad_su3>& conf,
+				   const EoField<QuadSu3<F>>& conf,
 				   const double& anis,
 				   const I& in)
   {
@@ -321,14 +340,14 @@ namespace nissa
 	      //Forward
 	      const int Xup=O::locNeighup(X,mu);
 	      
-	      spincolor t;
+	      SpinColor<F> t;
 	      spincolor_copy(t,in[Xup]);
 	      {
-		spincolor u;
+		SpinColor<F> u;
 		unsafe_dirac_prod_spincolor(u,base_gamma[iGammaOfMu(mu)],t);
 		spincolor_summ_the_prod_double(t,u,mu?anis:1.0);
 	      }
-	      spincolor v;
+	      SpinColor<F> v;
 	      unsafe_su3_prod_spincolor(v,conf[xPar][X][mu],t);
 	      
 	      spincolor_summassign(out[X],v);
@@ -339,14 +358,14 @@ namespace nissa
 	      //Backward
 	      const int Xdw=O::locNeighdw(X,mu);
 	      
-	      spincolor t;
+	      SpinColor<F> t;
 	      spincolor_copy(t,in[Xdw]);
 	      {
-		spincolor u;
+		SpinColor<F> u;
 		unsafe_dirac_prod_spincolor(u,base_gamma[iGammaOfMu(mu)],t);
 		spincolor_summ_the_prod_double(t,u,-(mu?anis:1.0));
 	      }
-	      spincolor v;
+	      SpinColor<F> v;
 	      unsafe_su3_dag_prod_spincolor(v,conf[!xPar][Xdw][mu],t);
 	      
 	      spincolor_summassign(out[X],v);
@@ -356,9 +375,10 @@ namespace nissa
   
   /// Apply even-odd or odd-even part of tmD, multiplied by -2
   template <typename O,
-	    typename I>
+	    typename I,
+	    typename F>
   void tmn2Deo_or_tmn2Doe_eos(O& out,
-			      const EoField<quad_su3>& conf,
+			      const EoField<QuadSu3<F>>& conf,
 			      const AnisDopPars& anisDopPars,
 			      const I& in)
   {

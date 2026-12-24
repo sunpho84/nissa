@@ -30,9 +30,10 @@ namespace nissa
 								       const std::vector<double>& poles,
 								       const int maxIterations,
 								       const double residue,
-								       const OddField<spincolor>& source)
+								       const OddField<spincolor>& source,
+								       const bool useSinglePrec=false)
   {
-    inv_tmclovDkern_eoprec_square_cgm_portable_run_hm_up_to_comm_prec(solutions,conf,kappa,Cl_odd,invCl_evn,mu,poles,maxIterations,residue,source);
+    inv_tmclovDkern_eoprec_square_cgm_portable_run_hm_up_to_comm_prec(solutions,conf,kappa,Cl_odd,invCl_evn,mu,poles,maxIterations,residue,source,useSinglePrec);
   }
 }
 

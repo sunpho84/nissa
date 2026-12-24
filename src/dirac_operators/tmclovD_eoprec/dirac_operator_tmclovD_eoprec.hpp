@@ -9,16 +9,18 @@ namespace nissa
 {
   void tmclovDee_or_oo_eos(spincolor *out,double kappa,clover_term_t *Cl,bool dag,double mu,spincolor *in);
   
-  void tmclovDkern_eoprec_eos(OddField<spincolor>& out,
-			      EvnField<spincolor>& tmp,
-			      const EoField<quad_su3>& conf,
+  /// Apply the Schur kernel K_+ on odd sites, or K_- with dag, in double or single precision
+  template <typename F>
+  void tmclovDkern_eoprec_eos(OddField<SpinColor<F>>& out,
+			      EvnField<SpinColor<F>>& tmp,
+			      const EoField<QuadSu3<F>>& conf,
 			      const double& kappa,
 			      const AnisDopPars& anisDopPars,
-			      const OddField<clover_term_t>& Cl_odd,
-			      const EvnField<inv_clover_term_t>& invCl_evn,
+			      const OddField<CloverTerm<F>>& Cl_odd,
+			      const EvnField<InvCloverTerm<F>>& invCl_evn,
 			      const bool& dag,
 			      const double& mu,
-			      const OddField<spincolor>& in);
+			      const OddField<SpinColor<F>>& in);
   
   //inverse
   template <typename O,
@@ -44,75 +46,86 @@ namespace nissa
 	});
   }
   
-  void tmclovDkern_eoprec_square_eos(OddField<spincolor>& out,
-				     OddField<spincolor>& temp1,
-				     EvnField<spincolor>& temp2,
-				     const EoField<quad_su3>& conf,
+  /// Apply K_+*K_- on odd sites, in double or single precision
+  template <typename F>
+  void tmclovDkern_eoprec_square_eos(OddField<SpinColor<F>>& out,
+				     OddField<SpinColor<F>>& temp1,
+				     EvnField<SpinColor<F>>& temp2,
+				     const EoField<QuadSu3<F>>& conf,
 				     const double& kappa,
 				     const AnisDopPars& anisDopPars,
-				     const OddField<clover_term_t>& Cl_odd,
-				     const EvnField<inv_clover_term_t>& invCl_evn,
+				     const OddField<CloverTerm<F>>& Cl_odd,
+				     const EvnField<InvCloverTerm<F>>& invCl_evn,
 				     const double& mu,
-				     const OddField<spincolor>& in);
+				     const OddField<SpinColor<F>>& in);
   
   /// Functor needed to find the call to tmclovDkern_eoprec_square_eos with specific operator and temporaries
+  template <typename F>
   struct ApplyTmclovDkernSquareFunctor
   {
     /// Conf to be used
-    const EoField<quad_su3>& conf;
+    const EoField<QuadSu3<F>>& conf;
     
     /// Hopping parameter
     const double kappa;
     
     /// Clover term on odd sites
-    const OddField<clover_term_t>& Cl_odd;
+    const OddField<CloverTerm<F>>& Cl_odd;
     
     /// Inverse of the twisted clover term on even sites
-    const EvnField<inv_clover_term_t>& invCl_evn;
+    const EvnField<InvCloverTerm<F>>& invCl_evn;
     
     /// Twisted mass
     const double mu;
     
     /// Odd temporary vector, holding the first kernel application
-    OddField<spincolor>& temp1;
+    OddField<SpinColor<F>>& temp1;
     
     /// Even temporary vector, used inside each kernel application
-    EvnField<spincolor>& temp2;
+    EvnField<SpinColor<F>>& temp2;
     
-    /// Callable, adding the shift to the square of the kernel
-    void operator()(OddField<spincolor>& out,
+    /// Diagonal term of the common system in a shifted solve
+    double baseShift;
+    
+    /// Callable, adding the shift and the base shift to the square of the kernel
+    void operator()(OddField<SpinColor<F>>& out,
 		    const double shift,
-		    const OddField<spincolor>& in) const
+		    const OddField<SpinColor<F>>& in) const
     {
       tmclovDkern_eoprec_square_eos(out,temp1,temp2,conf,kappa,AnisDopPars{},Cl_odd,invCl_evn,mu,in);
       
-      if(shift!=0)
+      const double totalShift=
+	shift+baseShift;
+      
+      if(totalShift!=0)
 	FOR_EACH_SITE_DEG_OF_FIELD(out,
-				   CAPTURE(shift,
+				   CAPTURE(totalShift=static_cast<F>(totalShift),
 					   TO_WRITE(out),
 					   TO_READ(in)),
 				   site,iDeg,
 				   {
 				     out(site,iDeg)+=
-				       shift*in(site,iDeg);
+				       totalShift*in(site,iDeg);
 				   });
     }
     
     /// Construct taking reference
-    ApplyTmclovDkernSquareFunctor(const EoField<quad_su3>& conf,
+    ApplyTmclovDkernSquareFunctor(const EoField<QuadSu3<F>>& conf,
 				  const double kappa,
-				  const OddField<clover_term_t>& Cl_odd,
-				  const EvnField<inv_clover_term_t>& invCl_evn,
+				  const OddField<CloverTerm<F>>& Cl_odd,
+				  const EvnField<InvCloverTerm<F>>& invCl_evn,
 				  const double mu,
-				  OddField<spincolor>& temp1,
-				  EvnField<spincolor>& temp2) :
+				  OddField<SpinColor<F>>& temp1,
+				  EvnField<SpinColor<F>>& temp2,
+				  const double baseShift=0) :
       conf(conf),
       kappa(kappa),
       Cl_odd(Cl_odd),
       invCl_evn(invCl_evn),
       mu(mu),
       temp1(temp1),
-      temp2(temp2)
+      temp2(temp2),
+      baseShift(baseShift)
     {
     }
   };

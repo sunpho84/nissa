@@ -5,6 +5,8 @@
 # include "config.hpp"
 #endif
 
+#include <type_traits>
+
 #include "complex.hpp"
 #include "dirac.hpp"
 #include "spin.hpp"
@@ -60,6 +62,26 @@ namespace nissa
   typedef su3 as2t_su3[NDIM*(NDIM+1)/2];
   typedef su3 clover_term_t[4];
   typedef halfspincolor_halfspincolor inv_clover_term_t[2];
+  
+  /// Spincolor of the given floating-point type
+  template <typename F>
+  using SpinColor=
+    Color<F>[NDIRAC];
+  
+  /// Clover term of the given floating-point type
+  template <typename F>
+  using CloverTerm=
+    Su3<F>[4];
+  
+  /// Inverse of the twisted clover term, for both chiralities, of the given floating-point type
+  template <typename F>
+  using InvCloverTerm=
+    Color<F>[2][NDIRAC/2][NCOL][NDIRAC/2];
+  
+  static_assert(std::is_same_v<SpinColor<double>,spincolor> and
+		std::is_same_v<CloverTerm<double>,clover_term_t> and
+		std::is_same_v<InvCloverTerm<double>,inv_clover_term_t>,
+		"Templated Wilson types must reproduce the double ones");
 }
 
 #endif

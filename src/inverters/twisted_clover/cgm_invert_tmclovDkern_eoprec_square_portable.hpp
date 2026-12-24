@@ -7,7 +7,9 @@
 
 namespace nissa
 {
-  /// Solve the shifted systems of the square of the twisted-clover kernel
+  /// Solve the shifted systems of the square of the twisted-clover kernel using the selected precision path
+  ///
+  /// In single precision the solutions are checked, and corrected when needed, in double precision
   void inv_tmclovDkern_eoprec_square_cgm_portable_run_hm_up_to_comm_prec(std::vector<OddField<spincolor>>& solutions,
 									  const EoField<quad_su3>& conf,
 									  const double kappa,
@@ -17,7 +19,8 @@ namespace nissa
 									  const std::vector<double>& poles,
 									  const int maxIterations,
 									  const double residue,
-									  const OddField<spincolor>& source);
+									  const OddField<spincolor>& source,
+									  const bool useSinglePrec=false);
   
   /// Apply the rational function of the square of the twisted-clover kernel to the source
   inline void summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm_portable(OddField<spincolor>& chi,

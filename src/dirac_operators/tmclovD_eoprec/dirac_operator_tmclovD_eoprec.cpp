@@ -39,43 +39,72 @@ namespace nissa
   }
   
   //implement Koo defined in equation (7)
-  void tmclovDkern_eoprec_eos(OddField<spincolor>& out,
-			      EvnField<spincolor>& tmp,
-			      const EoField<quad_su3>& conf,
+  template <typename F>
+  void tmclovDkern_eoprec_eos(OddField<SpinColor<F>>& out,
+			      EvnField<SpinColor<F>>& tmp,
+			      const EoField<QuadSu3<F>>& conf,
 			      const double& kappa,
 			      const AnisDopPars& anisDopPars,
-			      const OddField<clover_term_t>& Cl_odd,
-			      const EvnField<inv_clover_term_t>& invCl_evn,
+			      const OddField<CloverTerm<F>>& Cl_odd,
+			      const EvnField<InvCloverTerm<F>>& invCl_evn,
 			      const bool& dag,
 			      const double& mu,
-			      const OddField<spincolor>& in)
+			      const OddField<SpinColor<F>>& in)
   {
     /// Improve
-    EvnField<spincolor>& outAsEvnTmp=out.castFieldCoverage<EVEN_SITES>();
+    EvnField<SpinColor<F>>& outAsEvnTmp=out.template castFieldCoverage<EVEN_SITES>();
     // EvnField<spincolor>& tmpEvn=extTmp.castFieldCoverage<EVEN_SITES>();
     // OddField<spincolor>& tmpOdd=extTmp.castFieldCoverage<ODD_SITES>();
     tmn2Deo_or_tmn2Doe_eos(outAsEvnTmp,conf,anisDopPars,in);
     inv_tmclovDee_or_oo_eos(tmp,invCl_evn,dag,outAsEvnTmp);
     tmn2Deo_or_tmn2Doe_eos(out,conf,anisDopPars,tmp);
     
-    tmclovDee_or_oo_eos(tmp.castFieldCoverage<ODD_SITES>(),kappa,Cl_odd,dag,mu,in);
+    tmclovDee_or_oo_eos(tmp.template castFieldCoverage<ODD_SITES>(),kappa,Cl_odd,dag,mu,in);
     
-    tmDkern_eoprec_eos_put_together_and_include_gamma5(out,tmp.castFieldCoverage<ODD_SITES>());
+    tmDkern_eoprec_eos_put_together_and_include_gamma5(out,tmp.template castFieldCoverage<ODD_SITES>());
   }
   
   //square of Koo
-  void tmclovDkern_eoprec_square_eos(OddField<spincolor>& out,
-				     OddField<spincolor>& temp1,
-				     EvnField<spincolor>& temp2,
-				     const EoField<quad_su3>& conf,
+  template <typename F>
+  void tmclovDkern_eoprec_square_eos(OddField<SpinColor<F>>& out,
+				     OddField<SpinColor<F>>& temp1,
+				     EvnField<SpinColor<F>>& temp2,
+				     const EoField<QuadSu3<F>>& conf,
 				     const double& kappa,
 				     const AnisDopPars& anisDopPars,
-				     const OddField<clover_term_t>& Cl_odd,
-				     const EvnField<inv_clover_term_t>& invCl_evn,
+				     const OddField<CloverTerm<F>>& Cl_odd,
+				     const EvnField<InvCloverTerm<F>>& invCl_evn,
 				     const double& mu,
-				     const OddField<spincolor>& in)
+				     const OddField<SpinColor<F>>& in)
   {
     tmclovDkern_eoprec_eos(temp1,temp2,conf,kappa,anisDopPars,Cl_odd,invCl_evn,true,  mu,in   );
     tmclovDkern_eoprec_eos(out,  temp2,conf,kappa,anisDopPars,Cl_odd,invCl_evn,false, mu,temp1);
   }
+  
+#define INSTANTIATE_TMCLOVDKERN(F)					\
+  template void tmclovDkern_eoprec_eos<F>(OddField<SpinColor<F>>&,	\
+					  EvnField<SpinColor<F>>&,	\
+					  const EoField<QuadSu3<F>>&,	\
+					  const double&,		\
+					  const AnisDopPars&,		\
+					  const OddField<CloverTerm<F>>&, \
+					  const EvnField<InvCloverTerm<F>>&, \
+					  const bool&,			\
+					  const double&,		\
+					  const OddField<SpinColor<F>>&); \
+  template void tmclovDkern_eoprec_square_eos<F>(OddField<SpinColor<F>>&, \
+						 OddField<SpinColor<F>>&, \
+						 EvnField<SpinColor<F>>&, \
+						 const EoField<QuadSu3<F>>&, \
+						 const double&,		\
+						 const AnisDopPars&,	\
+						 const OddField<CloverTerm<F>>&, \
+						 const EvnField<InvCloverTerm<F>>&, \
+						 const double&,		\
+						 const OddField<SpinColor<F>>&)
+  
+  INSTANTIATE_TMCLOVDKERN(double);
+  INSTANTIATE_TMCLOVDKERN(float);
+  
+#undef INSTANTIATE_TMCLOVDKERN
 }

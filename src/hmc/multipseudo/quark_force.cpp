@@ -76,7 +76,8 @@ namespace nissa
 							app,
 							q,
 							residue,
-							ipf==0);
+							ipf==0,
+							useSinglePrec);
 		break;
 	      default:
 		CRASH("unknown discretization");

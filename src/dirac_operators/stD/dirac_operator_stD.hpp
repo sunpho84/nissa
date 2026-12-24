@@ -247,6 +247,13 @@ namespace nissa
       apply_stD2ee_m2(out,eo_conf,temp,mass2+baseMass2,in);
     }
     
+    /// Callable without further shift, as needed by the single-shift CG
+    void operator()(EvnField<Color<F>>& out,
+		    const EvnField<Color<F>>& in) const
+    {
+      apply_stD2ee_m2(out,eo_conf,temp,baseMass2,in);
+    }
+    
     /// Construct taking reference
     ApplyStD2eeM2Functor(const EoField<QuadSu3<F>>& eo_conf,
 			 OddField<Color<F>>& temp,

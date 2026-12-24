@@ -12,7 +12,8 @@ namespace nissa
   ///
   /// With addDeterminant the even-block determinant derivative is included too: pass it
   /// once per pair. Pull back fixed boundary/background phases; leave smearing remap and
-  /// final link/TA to the caller
+  /// final link/TA to the caller. With useSinglePrec the shifted solves run in FP32 and are
+  /// verified in FP64
   void summ_the_roottm_clov_eoimpr_quark_force(EoField<quad_su3>& F,
                                              EoField<quad_su3>& conf,
                                              const OddField<spincolor>& pf,
@@ -20,7 +21,8 @@ namespace nissa
                                              const rat_approx_t& appr,
                                              const quark_content_t& q,
                                              const double residue,
-                                             const bool addDeterminant);
+                                             const bool addDeterminant,
+                                             const bool useSinglePrec=false);
 }
 
 #endif
