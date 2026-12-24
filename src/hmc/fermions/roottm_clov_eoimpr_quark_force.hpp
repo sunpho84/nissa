@@ -8,7 +8,7 @@
 
 namespace nissa
 {
-  /// Accumulate the exact-pair derivative, hopping and clover terms, on final smeared links
+  /// Accumulate the derivative of the rational pseudofermion action, hopping and clover terms, on final smeared links
   ///
   /// With addDeterminant the even-block determinant derivative is included too: pass it
   /// once per pair. Pull back fixed boundary/background phases; leave smearing remap and

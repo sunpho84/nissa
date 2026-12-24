@@ -6,21 +6,29 @@
 
 namespace nissa
 {
-  /// Add the clover derivative of the Schur pseudofermion action to the unprojected force
+  /// Accumulate the weighted gradient of the Schur pseudofermion action with respect to the clover components
   ///
-  /// X and Y are the solutions of the twisted-clover force on the phased links; with
-  /// includeDeterminant the even-block determinant derivative, built from the same
-  /// even inverse, goes through the clover loops in the same pass
-  void add_clover_force(EoField<quad_su3>& force,
-                        const EoField<quad_su3>& phasedConf,
-                        const EoField<quad_u1>& phase,
-                        const double cSW,
-                        const EoField<spincolor>& X,
-                        const EoField<spincolor>& Y,
-                        const EvnField<inv_clover_term_t>& inverse,
-                        const bool includeDeterminant);
+  /// X and Y are the solutions of the twisted-clover force for one pole, on the phased links
+  void add_clover_pseudofermion_gradient(EoField<clover_term_t>& gradient,
+                                         const EoField<spincolor>& X,
+                                         const EoField<spincolor>& Y,
+                                         const double weight);
   
-  /// Add the even-block determinant derivative through the same clover loops
+  /// Accumulate the weighted gradient of the pair even-block determinant action with respect to the clover components
+  ///
+  /// A flavour of degeneracy deg takes weight deg/2
+  void add_clover_determinant_gradient(EoField<clover_term_t>& gradient,
+                                       const EvnField<inv_clover_term_t>& inverse,
+                                       const double weight);
+  
+  /// Add to the unprojected force the derivative carried by the clover gradient, through the clover loops
+  void add_clover_gradient_force(EoField<quad_su3>& force,
+                                 const EoField<quad_su3>& phasedConf,
+                                 const EoField<quad_u1>& phase,
+                                 const EoField<clover_term_t>& gradient,
+                                 const double cSW);
+  
+  /// Add the even-block determinant derivative of the flavour through the clover loops
   void add_clover_determinant_force(EoField<quad_su3>& force,
                                     EoField<quad_su3>& conf,
                                     const EoField<quad_u1>& phase,

@@ -82,9 +82,6 @@ namespace nissa
         const auto& q=quarks[flavour];
         if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV and q.cSW!=0)
           {
-            if(q.deg!=2)
-              CRASH("Clover determinant action currently supports a degenerate pair");
-            
             // Use the phased links of this flavour, as in its Schur operator
             add_backfield_without_stagphases_to_conf(conf,phases[flavour]);
             EoField<clover_term_t> clover("clover determinant");
@@ -116,7 +113,9 @@ namespace nissa
             
             double flavourAction;
             localAction.reduce(flavourAction);
-            action+=flavourAction;
+            
+            // A pair contributes once, a rooted flavour of degeneracy deg takes deg/2 of it
+            action+=q.deg/2.0*flavourAction;
             rem_backfield_without_stagphases_from_conf(conf,phases[flavour]);
           }
       }

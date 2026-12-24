@@ -10,7 +10,7 @@
 #include "hmc/momenta/momenta_action.hpp"
 #include "hmc/multipseudo/theory_action.hpp"
 #include "geometry/geometry_eo.hpp"
-#include "inverters/twisted_clover/cg_64_invert_tmclovD_eoprec.hpp"
+#include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
 #include "linalgs/linalgs.hpp"
 #include "operations/su3_paths/clover_term.hpp"
@@ -27,8 +27,7 @@ namespace nissa
                                     const double residue,
                                     const OddField<spincolor>& pf)
   {
-    if(rat.den==0 or rat.num!=-rat.den)
-      CRASH("Twisted-clover action currently supports one pseudofermion per degenerate pair");
+    OddField<spincolor> chi("chi");
     
     // Build the Schur operator on the same phased links used by the heatbath
     add_backfield_without_stagphases_to_conf(conf,u1b);
@@ -36,23 +35,13 @@ namespace nissa
     clover_term(clover,q.cSW,conf);
     EvnField<inv_clover_term_t> inverse("action even inverse");
     invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
-    OddField<spincolor> chi("action solution",WITH_HALO);
-    const AnisDopPars isotropic{};
     
-    // A=K_+*K_-: the exact pair action is phi^dagger*A^-1*phi
-    inv_tmclovDkern_eoprec_square_eos_cg_64(chi,
-                                          std::nullopt,
-                                          conf,
-                                          q.kappa,
-                                          isotropic,
-                                          clover.oddPart,
-                                          inverse,
-                                          q.mass,
-                                          1000000,
-                                          residue,
-                                          pf);
+    // A=K_+*K_-: the action is phi^dagger*R(A)*phi
+    summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm(chi,conf,q.kappa,clover.oddPart,inverse,q.mass,rat,1000000,residue,pf);
     rem_backfield_without_stagphases_from_conf(conf,u1b);
-    const double action=chi.realPartOfScalarProdWith(pf);
+    
+    const double action=
+      chi.realPartOfScalarProdWith(pf);
     
     return action;
   }

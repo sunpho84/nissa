@@ -14,11 +14,10 @@ namespace nissa
   /// Estimate the largest positive fermion-kernel eigenvalue, including a ten-percent margin
   double max_eigenval(const quark_content_t& quark,
                       EoField<quad_su3>& eo_conf,
-                      EoField<clover_term_t>* Cl,
                       const EoField<quad_u1>& backfield,
                       const int& niters);
 
-  /// Fit staggered rational factors, or set exact-pair heatbath/inverse metadata for twisted clover
+  /// Fit the rational factors, or set exact-pair heatbath/inverse metadata for a twisted-clover pair with one pseudofermion
   void set_expansions(std::vector<rat_approx_t>& rat_appr,
 		      EoField<quad_su3>& eo_conf,
 		      const theory_pars_t& theory_pars,

@@ -5,6 +5,7 @@
 #include "hmc/hmc.hpp"
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
+#include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
 #include "new_types/su3.hpp"
 #include "operations/su3_paths/clover_term.hpp"
 #include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
@@ -30,11 +31,15 @@ namespace nissa
 					    EoField<quad_su3>& conf,
 					    const EoField<quad_u1>& u1b,
 					    const rat_approx_t& rat,
+					    const double& residue,
 					    const quark_content_t& q,
 					    const OddField<spincolor>& eta)
   {
-    if(rat.den==0 or 2*rat.num!=rat.den)
-      CRASH("Twisted-clover heatbath currently supports one pseudofermion per degenerate pair");
+    const bool exactPair=
+      (rat.degree()==0);
+    
+    if(exactPair and (rat.den==0 or 2*rat.num!=rat.den))
+      CRASH("Twisted-clover exact heatbath requires the square-root exponent, received x^(%d/%d)",rat.num,rat.den);
     
     // Use the same phased links for hopping and clover as the full Dirac operator
     add_backfield_without_stagphases_to_conf(conf,u1b);
@@ -45,8 +50,12 @@ namespace nissa
     EvnField<spincolor> temporary("heatbath even temporary",WITH_HALO);
     const AnisDopPars isotropic{};
     
-    // A=K_+*K_- and phi=K_+*eta give phi^dagger*A^-1*phi=eta^dagger*eta
-    tmclovDkern_eoprec_eos(pf,temporary,conf,q.kappa,isotropic,clover.oddPart,inverse,false,q.mass,eta);
+    // A=K_+*K_-: for the exact pair phi=K_+*eta gives phi^dagger*A^-1*phi=eta^dagger*eta, otherwise phi=R(A)*eta
+    if(exactPair)
+      tmclovDkern_eoprec_eos(pf,temporary,conf,q.kappa,isotropic,clover.oddPart,inverse,false,q.mass,eta);
+    else
+      summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm(pf,conf,q.kappa,clover.oddPart,inverse,q.mass,rat,10000000,residue,eta);
+    
     rem_backfield_without_stagphases_from_conf(conf,u1b);
   }
   
@@ -93,6 +102,7 @@ namespace nissa
                                             conf,
                                             u1b,
                                             rat,
+                                            residue,
                                             q,
                                             std::get<pseudofermion_t::Wilson>(pf_hb_vec.field));
 	break;

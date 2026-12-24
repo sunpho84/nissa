@@ -54,6 +54,68 @@ namespace nissa
 				     const EvnField<inv_clover_term_t>& invCl_evn,
 				     const double& mu,
 				     const OddField<spincolor>& in);
+  
+  /// Functor needed to find the call to tmclovDkern_eoprec_square_eos with specific operator and temporaries
+  struct ApplyTmclovDkernSquareFunctor
+  {
+    /// Conf to be used
+    const EoField<quad_su3>& conf;
+    
+    /// Hopping parameter
+    const double kappa;
+    
+    /// Clover term on odd sites
+    const OddField<clover_term_t>& Cl_odd;
+    
+    /// Inverse of the twisted clover term on even sites
+    const EvnField<inv_clover_term_t>& invCl_evn;
+    
+    /// Twisted mass
+    const double mu;
+    
+    /// Odd temporary vector, holding the first kernel application
+    OddField<spincolor>& temp1;
+    
+    /// Even temporary vector, used inside each kernel application
+    EvnField<spincolor>& temp2;
+    
+    /// Callable, adding the shift to the square of the kernel
+    void operator()(OddField<spincolor>& out,
+		    const double shift,
+		    const OddField<spincolor>& in) const
+    {
+      tmclovDkern_eoprec_square_eos(out,temp1,temp2,conf,kappa,AnisDopPars{},Cl_odd,invCl_evn,mu,in);
+      
+      if(shift!=0)
+	FOR_EACH_SITE_DEG_OF_FIELD(out,
+				   CAPTURE(shift,
+					   TO_WRITE(out),
+					   TO_READ(in)),
+				   site,iDeg,
+				   {
+				     out(site,iDeg)+=
+				       shift*in(site,iDeg);
+				   });
+    }
+    
+    /// Construct taking reference
+    ApplyTmclovDkernSquareFunctor(const EoField<quad_su3>& conf,
+				  const double kappa,
+				  const OddField<clover_term_t>& Cl_odd,
+				  const EvnField<inv_clover_term_t>& invCl_evn,
+				  const double mu,
+				  OddField<spincolor>& temp1,
+				  EvnField<spincolor>& temp2) :
+      conf(conf),
+      kappa(kappa),
+      Cl_odd(Cl_odd),
+      invCl_evn(invCl_evn),
+      mu(mu),
+      temp1(temp1),
+      temp2(temp2)
+    {
+    }
+  };
 }
 
 #endif

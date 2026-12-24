@@ -222,12 +222,13 @@ namespace nissa
             });
     }
     
-    /// Add the gradient of the Schur pseudofermion action with respect to the clover components of one site
+    /// Add the weighted gradient of the Schur pseudofermion action with respect to the clover components of one site
     template <typename G,
               typename S>
     CUDA_HOST_AND_DEVICE void add_point_pseudofermion_gradient(G&& gradient,
                                                                const S& x,
-                                                               const S& y)
+                                                               const S& y,
+                                                               const double weight)
     {
       /// Add scale*x*conj(y) to one colour-matrix entry
       auto addOuter=
@@ -248,7 +249,7 @@ namespace nissa
           for(int chirality=0;chirality<2;chirality++)
             {
               const int spin=2*chirality;
-              const double scale=(chirality==0)?-2:2;
+              const double scale=((chirality==0)?-2:2)*weight;
               addOuter(gradient[2*chirality],row,col,x[spin][row],y[spin][col],scale);
               addOuter(gradient[2*chirality],row,col,x[spin+1][row],y[spin+1][col],-scale);
               addOuter(gradient[2*chirality+1],row,col,x[spin+1][row],y[spin][col],scale);
@@ -256,13 +257,14 @@ namespace nissa
             }
     }
     
-    /// Add the gradient of the pair determinant action with respect to the clover components of one even site
+    /// Add the weighted gradient of the pair determinant action with respect to the clover components of one even site
     ///
     /// The pair action -2*log|det T| varies by -2*Re Tr(T^-1*delta T): contract the inverse with the spin structure of each component
     template <typename G,
               typename V>
     CUDA_HOST_AND_DEVICE void add_point_determinant_gradient(G&& gradient,
-                                                             const V& inverse)
+                                                             const V& inverse,
+                                                             const double weight)
     {
       for(int row=0;row<NCOL;row++)
         for(int col=0;col<NCOL;col++)
@@ -273,50 +275,70 @@ namespace nissa
               const int off=diag+1;
               for(int spin=0;spin<2;spin++)
                 {
-                  const double sign=(spin==0)?-2:2;
+                  const double sign=((spin==0)?-2:2)*weight;
                   gradient[diag][row][col][RE]+=sign*block[spin][col][spin][row][RE];
                   gradient[diag][row][col][IM]-=sign*block[spin][col][spin][row][IM];
                 }
               const auto& lower=block[0][col][1][row];
               const auto& upper=block[1][row][0][col];
-              gradient[off][row][col][RE]-=2*(lower[RE]+upper[RE]);
-              gradient[off][row][col][IM]-=2*(-lower[IM]+upper[IM]);
+              gradient[off][row][col][RE]-=2*weight*(lower[RE]+upper[RE]);
+              gradient[off][row][col][IM]-=2*weight*(-lower[IM]+upper[IM]);
             }
     }
   }
   
-  void add_clover_force(EoField<quad_su3>& force,
-                        const EoField<quad_su3>& phasedConf,
-                        const EoField<quad_u1>& phase,
-                        const double cSW,
-                        const EoField<spincolor>& X,
-                        const EoField<spincolor>& Y,
-                        const EvnField<inv_clover_term_t>& inverse,
-                        const bool includeDeterminant)
+  void add_clover_pseudofermion_gradient(EoField<clover_term_t>& gradient,
+                                         const EoField<spincolor>& X,
+                                         const EoField<spincolor>& Y,
+                                         const double weight)
   {
-    // Both derivatives are linear in the insertion: their sum goes through the clover loops once
+    for(int parity=0;parity<2;parity++)
+      PAR(0,
+          locVolh,
+          CAPTURE(parity,
+                  weight,
+                  TO_READ(X),
+                  TO_READ(Y),
+                  TO_WRITE(gradient)),
+          site,
+          {
+            add_point_pseudofermion_gradient(gradient[parity][site],X[parity][site],Y[parity][site],weight);
+          });
+  }
+  
+  void add_clover_determinant_gradient(EoField<clover_term_t>& gradient,
+                                       const EvnField<inv_clover_term_t>& inverse,
+                                       const double weight)
+  {
+    PAR(0,
+        locVolh,
+        CAPTURE(weight,
+                TO_READ(inverse),
+                TO_WRITE(gradient)),
+        site,
+        {
+          add_point_determinant_gradient(gradient[EVN][site],inverse[site],weight);
+        });
+  }
+  
+  void add_clover_gradient_force(EoField<quad_su3>& force,
+                                 const EoField<quad_su3>& phasedConf,
+                                 const EoField<quad_u1>& phase,
+                                 const EoField<clover_term_t>& gradient,
+                                 const double cSW)
+  {
+    // The derivative is linear in the insertion: all contributions go through the clover loops once
     LxField<as2t_su3> insertion("clover insertion",WITH_HALO_EDGES);
     for(int parity=0;parity<2;parity++)
       PAR(0,
           locVolh,
           CAPTURE(parity,
                   cSW,
-                  determinant=(includeDeterminant and parity==EVN),
-                  TO_READ(X),
-                  TO_READ(Y),
-                  TO_READ(inverse),
+                  TO_READ(gradient),
                   TO_WRITE(insertion)),
           site,
           {
-            clover_term_t gradient;
-            for(int component=0;component<4;component++)
-              su3_put_to_zero(gradient[component]);
-            add_point_pseudofermion_gradient(gradient,X[parity][site],Y[parity][site]);
-            
-            if(determinant)
-              add_point_determinant_gradient(gradient,inverse[site]);
-            
-            clover_to_leaf_insertion(insertion[loclx_of_loceo[parity][site]],gradient,cSW);
+            clover_to_leaf_insertion(insertion[loclx_of_loceo[parity][site]],gradient[parity][site],cSW);
           });
     
     add_clover_loop_force(force,phasedConf,phase,insertion);
@@ -329,32 +351,16 @@ namespace nissa
   {
     if(q.cSW!=0)
       {
-        if(q.deg!=2)
-          CRASH("Clover determinant force currently supports a degenerate pair");
-        
         add_backfield_without_stagphases_to_conf(conf,phase);
         EoField<clover_term_t> clover("determinant force clover");
         clover_term(clover,q.cSW,conf);
         EvnField<inv_clover_term_t> inverse("determinant force even inverse");
         invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
         
-        LxField<as2t_su3> insertion("clover determinant insertion",WITH_HALO_EDGES);
-        insertion.reset();
-        PAR(0,
-            locVolh,
-            CAPTURE(cSW=q.cSW,
-                    TO_READ(inverse),
-                    TO_WRITE(insertion)),
-            site,
-            {
-              clover_term_t gradient;
-              for(int component=0;component<4;component++)
-                su3_put_to_zero(gradient[component]);
-              add_point_determinant_gradient(gradient,inverse[site]);
-              clover_to_leaf_insertion(insertion[loclx_of_loceo[EVN][site]],gradient,cSW);
-            });
-        
-        add_clover_loop_force(force,conf,phase,insertion);
+        EoField<clover_term_t> gradient("clover determinant gradient");
+        gradient.reset();
+        add_clover_determinant_gradient(gradient,inverse,q.deg/2.0);
+        add_clover_gradient_force(force,conf,phase,gradient,q.cSW);
         rem_backfield_without_stagphases_from_conf(conf,phase);
       }
   }

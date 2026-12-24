@@ -7,6 +7,7 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/twisted_mass/cgm_invert_tmQ2.cpp \
 	%D%/twisted_mass/tm_frontends.cpp \
 	%D%/twisted_clover/cgm_invert_tmclovQ2.cpp \
+	%D%/twisted_clover/cgm_invert_tmclovDkern_eoprec_square_portable.cpp \
 	%D%/twisted_clover/tmclov_frontends.cpp \
 	%D%/twisted_clover/cg_invert_tmclovD_eoprec.cpp
 
@@ -36,6 +37,8 @@ include_HEADERS+= \
 	%D%/twisted_clover/cg_128_invert_tmclovQ2.hpp \
 	%D%/twisted_clover/cg_128_invert_tmclovD_eoprec.hpp \
 	%D%/twisted_clover/cgm_invert_tmclovQ2.hpp \
+	%D%/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp \
+	%D%/twisted_clover/cgm_invert_tmclovDkern_eoprec_square_portable.hpp \
 	%D%/twisted_clover/cg_invert_tmclovD_eoprec.hpp \
 	%D%/twisted_clover/tmclov_frontends.hpp
 
@@ -54,4 +57,3 @@ EXTRA_DIST+= \
 #	%D%/twisted_clover/cg_128_invert_tmclovD_eoprec.cpp \
 #
 #	%D%/twisted_mass/cg_64_invert_tmQ2.cpp
-#	%D%/twisted_clover/cgm_invert_tmclovDkern_eoprec_square_portable.cpp 

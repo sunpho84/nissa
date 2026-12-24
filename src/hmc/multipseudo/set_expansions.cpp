@@ -3,6 +3,7 @@
 #endif
 
 #include <math.h>
+#include <optional>
 
 #include "dirac_operators/stD/dirac_operator_stD.hpp"
 #include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
@@ -23,7 +24,6 @@ namespace nissa
   //Return the maximal eigenvalue of the Dirac operator for the passed quark
   double max_eigenval(const quark_content_t& quark,
 		      EoField<quad_su3>& eo_conf,
-		      EoField<clover_term_t>* Cl,
 		      const EoField<quad_u1>& backfield,
 		      const int& niters)
   {
@@ -47,13 +47,15 @@ namespace nissa
     else
       add_backfield_without_stagphases_to_conf(eo_conf,backfield);
     
-    EvnField<inv_clover_term_t>* invCl_evn=nullptr;
+    // The clover term and its even inverse are built on the phased links, as in the Schur operator
+    std::optional<EoField<clover_term_t>> clover;
+    std::optional<EvnField<inv_clover_term_t>> invCl_evn;
     if(ferm_discretiz::include_clover(quark.discretiz))
       {
-	CRASH("reimplement");
-	// invCl_evn=new EvnField<inv_clover_term_t>("invCl_evn");
-	// chromo_operator_include_cSW(Cl,quark.cSW);
-	// invert_twisted_clover_term(invCl_evn,quark->mass,quark->kappa,Cl[EVN]);
+	clover.emplace("max eigenvalue clover");
+	clover_term(*clover,quark.cSW,eo_conf);
+	invCl_evn.emplace("max eigenvalue even inverse");
+	invert_twisted_clover_term(*invCl_evn,quark.mass,quark.kappa,clover->evenPart);
       }
     
     //apply the vector niter times normalizing at each iter
@@ -81,7 +83,7 @@ namespace nissa
                                          eo_conf,
                                          quark.kappa,
                                          noAnis,
-                                         Cl->oddPart,
+                                         clover->oddPart,
                                          *invCl_evn,
                                          quark.mass,
                                          std::get<pseudofermion_t::Wilson>(in.field));
@@ -109,12 +111,6 @@ namespace nissa
     //assume a 10% excess
     eig_max*=1.1;
     VERBOSITY_LV2_MASTER_PRINTF("max_eigen mass %lg: %16.16lg\n",quark.mass,eig_max);
-    
-    if(ferm_discretiz::include_clover(quark.discretiz))
-      {
-	chromo_operator_remove_cSW(*Cl,quark.cSW);
-	nissa_free(invCl_evn);
-      }
     
     return eig_max;
   }
@@ -219,11 +215,8 @@ namespace nissa
 	//take the pointer to the rational approximations for current flavor and mark down degeneracy
 	rat_approx_t *appr=&(rat_appr[nappr_per_quark*iflav]);
         
-        if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV)
+        if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV and q.deg==2 and evol_pars.npseudo_fs[iflav]==1)
           {
-            if(q.deg!=2 or evol_pars.npseudo_fs[iflav]!=1)
-              CRASH("Twisted-clover setup currently supports one pseudofermion per degenerate pair");
-            
             // K_+ provides the heatbath square root directly, without a rational fit
             // Action and force use the exact inverse, represented by one unit-weight zero pole
             for(int i=0;i<nappr_per_quark;i++)
@@ -243,7 +236,7 @@ namespace nissa
                 snprintf(appr[i].name,sizeof(appr[i].name),"x^(%d/%d)",appr[i].num,appr[i].den);
               }
             
-            VERBOSITY_LV1_MASTER_PRINTF("Exact twisted-clover pair: native heatbath and CG, no rational fit\n");
+            VERBOSITY_LV1_MASTER_PRINTF("Exact twisted-clover pair: native heatbath and single-pole solver, no rational fit\n");
           }
         else
           {
@@ -258,13 +251,20 @@ namespace nissa
               case ferm_discretiz::ROOT_STAG:
                 eig_min=pow(q.mass,2);
                 break;
+              case ferm_discretiz::ROOT_TM_CLOV:
+                // The Schur kernel inherits sigma_min(D)>=|mu| from the full operator
+                if(q.mass==0)
+                  CRASH("Rooted twisted clover requires a nonzero twisted mass");
+                
+                eig_min=pow(q.mass,2);
+                break;
               default: CRASH("unknown");
                 eig_min=0;
               }
             
-            // Staggered rational factors require an actual spectral interval
+            // Rational factors require an actual spectral interval
             const double eig_max=
-              max_eigenval(q,eo_conf,nullptr,theory_pars.backfield[iflav],max_iter);
+              max_eigenval(q,eo_conf,theory_pars.backfield[iflav],max_iter);
             
             //generate the three approximations
             int extra_fact[nappr_per_quark]={2*root_val,-root_val,-root_val};
