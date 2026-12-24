@@ -146,16 +146,22 @@ namespace nissa
   }
   
   template <typename A>
-  inline void spinspin_put_to_diag_double(A&& a,
-					  const double& b)
+  CUDA_HOST_AND_DEVICE INLINE_FUNCTION
+  void spinspin_put_to_diag_double(A&& a,
+				   const double b)
   {
     const complex c={b,0};
     
     spinspin_put_to_diag_complex(a,c);
   }
   
-  inline void spinspin_put_to_idiag_double(spinspin a,double b)
-  {const complex c={0,b};spinspin_put_to_diag_complex(a,c);}
+  CUDA_HOST_AND_DEVICE INLINE_FUNCTION
+  void spinspin_put_to_idiag_double(spinspin a,
+				    const double b)
+  {
+    const complex c={0,b};
+    spinspin_put_to_diag_complex(a,c);
+  }
   
   inline void spin_direct_prod(spinspin out,const spin a,const spin b)
   {

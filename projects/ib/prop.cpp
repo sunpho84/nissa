@@ -465,7 +465,7 @@ namespace nissa
 	
 	// Identity at the origin, written where the field lives
 	LxField<spinspin> tmp("tmp");
-        PAR(0,locVol,
+	PAR(0,locVol,
 	    CAPTURE(TO_WRITE(tmp),
 		    gOri=glblxOfCoord(oriCoords)),
 	    site,
@@ -483,12 +483,12 @@ namespace nissa
     const int beta=((i%2)?1:0);
     LxField<complex> NPP("NPP");
     
-#define COPY_OR_CONJ(ACT)			\
-      PAR(0,					\
-	  locVol,				\
-	  CAPTURE(alpha,			\
-		  beta,				\
-		  TO_WRITE(NPP),			\
+#define COPY_OR_CONJ(ACT)					\
+    PAR(0,							\
+	  locVol,						\
+	  CAPTURE(alpha,					\
+		  beta,						\
+		  TO_WRITE(NPP),				\
 		  NP=cachedNeutrinoProp->getReadable()),	\
 	  site,							\
 	  {							\
