@@ -463,11 +463,15 @@ namespace nissa
 	
 	MASTER_PRINTF("Neutrino prop not found, creating\n");
 	
+	// Identity at the origin, written where the field lives
 	LxField<spinspin> tmp("tmp");
-	tmp.reset();
-	const auto [irank,loclx]=getLoclxAndRankOfCoords(oriCoords);
-	if(rank==irank)
-	  spinspin_put_to_id(tmp[loclx]);
+        PAR(0,locVol,
+	    CAPTURE(TO_WRITE(tmp),
+		    gOri=glblxOfCoord(oriCoords)),
+	    site,
+	    {
+	      spinspin_put_to_diag_double(tmp[site],gOri==glblxOfLoclx[site]);
+	    });
 	
 	multiply_from_left_by_x_space_twisted_propagator_by_fft(neutrinoProp,tmp,lep,tm_basis_t::WILSON_BASE,false);
       }
