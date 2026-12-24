@@ -2,6 +2,9 @@
  #include "config.hpp"
 #endif
 
+#include <array>
+#include <type_traits>
+
 #include "base/debug.hpp"
 #include "base/field.hpp"
 #include "base/vectors.hpp"
@@ -15,490 +18,171 @@
 
 namespace nissa
 {
-  //interpret free index as source or sink
-  void pass_spinspin_from_mom_to_x_space(LxField<spinspin>& out,
-					 const LxField<spinspin>& in,
-					 const WhichDirs& dirs,
-					 const Momentum& bc,
-					 const int& source_or_sink,
-					 const bool& include_phases)
+  /// Multiply each component by exp(i*sign*p_mu/2) for its Lorentz index mu, and by the conjugate for nu
+  ///
+  /// NLorentz counts the leading indices that are Lorentz ones: 1 for a vector field, 2 for its propagator
+  template <int NLorentz,
+	    typename T>
+  void multiply_by_half_link_phases(LxField<T>& out,
+				    const LxField<T>& in,
+				    const WhichDirs& dirs,
+				    const Momentum& bc,
+				    const int& sign,
+				    const bool& include_phases)
   {
-    CRASH("reimplement");
-    //compute the main part of the fft
-    //+1 if sink, -1 if source
-    // constexpr std::array<int,2> sign={-1,+1};
-    // const int s=sign[source_or_sink]*include_phases;
+    static_assert(NLorentz==(int)std::rank_v<T>-1,"Each index of the field must be a Lorentz one");
     
-    //fft4d((complex*)out,(complex*)in,dirs,sizeof(spinspin)/sizeof(complex),sign[source_or_sink],0);
-    
-    // //compute steps
-    // Momentum steps;
-    // for(int mu=0;mu<NDIM;mu++)
-    //   steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    // //add the fractional phase
-    // NISSA_PARALLEL_LOOP(ivol,0,locVol)
-    //   {
-    // 	//compute phase exponent
-    // 	double arg=0;
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-    // 	//compute the phase
-    // 	complex ph={cos(arg),sin(arg)};
-	
-    // 	//adapt the phase
-    // 	safe_spinspin_prod_complex(out[ivol],out[ivol],ph);
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-  }
-  
-  //interprets free index as source or sink (see above)
-  void pass_spinspin_from_x_to_mom_space(LxField<spinspin>& out,
-					 const LxField<spinspin>& in,
-					 const WhichDirs& dirs,
-					 const Momentum& bc,
-					 const int& source_or_sink,
-					 const bool& include_phases)
-  {
-    
-    // //-1 if sink, +1 if source
-    // constexpr std::array<int,2> sign={+1,-1};
-    // const int s=sign[source_or_sink]*include_phases;
-    
-    // //compute steps
-    // Momentum steps;
-    // for(int mu=0;mu<NDIM;mu++)
-    //   steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    // //add the fractional phase
-    // NISSA_PARALLEL_LOOP(ivol,0,locVol)
-    //   {
-    // 	//compute phase exponent
-    // 	double arg=0;
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-    // 	//compute the phase and put 1/vol
-    // 	complex ph={cos(arg),sin(arg)};
-	
-    // 	//adapt the phase
-    // 	safe_spinspin_prod_complex(out[ivol],in[ivol],ph);
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-    
-    //compute the main part of the fft
-    CRASH("reimplement");
-    //fft4d((complex*)out,(complex*)out,dirs,sizeof(spinspin)/sizeof(complex),sign[source_or_sink],1);
-  }
-  
-  //see above
-  void pass_spin1prop_from_mom_to_x_space(LxField<spin1prop>& out,
-					  const LxField<spin1prop>& in,
-					  const WhichDirs& dirs,
-					  const Momentum& bc,
-					  const int& source_or_sink,
-					  const bool& include_phases)
-  {
-    // //+1 if sink, -1 if source
-    // constexpr std::array<int,2> sign={-1,+1};
-    // const int s=sign[source_or_sink]*include_phases;
-    
-    // //multiply by exp(i sign*(p_mu-p_nu)/2)
-    // NISSA_PARALLEL_LOOP(imom,0,locVol)
-    //   {
-    // 	complex ph[NDIM];
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  {
-    // 	    double pmu=dirs[mu]*sign[source_or_sink]*M_PI*(2*glbCoordOfLoclx[imom][mu]+bc[mu]*include_phases)/glbSize[mu];
-    // 	    double pmuh=pmu*0.5;
-    // 	    ph[mu][RE]=cos(pmuh);
-    // 	    ph[mu][IM]=sin(pmuh);
-    // 	  }
-	
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  for(int nu=0;nu<NDIM;nu++)
-    // 	    {
-    // 	      safe_complex_prod      (out[imom][mu][nu],in[imom][mu][nu],ph[mu]);
-    // 	      safe_complex_conj2_prod(out[imom][mu][nu],out[imom][mu][nu],ph[nu]);
-    // 	    }
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-    
-    //compute the main part of the fft
-    CRASH("reimplement");
-    //fft4d((complex*)out,(complex*)out,dirs,sizeof(spin1prop)/sizeof(complex),sign[source_or_sink],0);
-    
-    //compute steps
-    // Momentum steps;
-    // for(int mu=0;mu<NDIM;mu++)
-    //   steps[mu]=s*bc[mu]*M_PI/glbSize[mu];
-    
-    // //add the fractional phase
-    // NISSA_PARALLEL_LOOP(ivol,0,locVol)
-    //   {
-    // 	//compute phase exponent
-    // 	double arg=0;
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  arg+=dirs[mu]*steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-    // 	//compute the phase
-    // 	complex ph={cos(arg),sin(arg)};
-	
-    // 	//adapt the phase
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  for(int nu=0;nu<NDIM;nu++)
-    // 	    safe_complex_prod(out[ivol][mu][nu],out[ivol][mu][nu],ph);
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-  }
-  
-  //see previous note
-  void pass_spin1prop_from_x_to_mom_space(LxField<spin1prop>& out,
-					  const LxField<spin1prop>& in,
-					  const WhichDirs& dirs,
-					  const Momentum& bc,
-					  const int& source_or_sink,
-					  const bool& include_phases)
-  {
-    
-    // //-1 if sink, +1 if source
-    // constexpr std::array<int,2> sign={+1,-1};
-    // const int s=sign[source_or_sink]*include_phases;
-    
-    // //compute steps
-    // Momentum steps;
-    // for(int mu=0;mu<NDIM;mu++)
-    //   steps[mu]=s*dirs[mu]*bc[mu]*M_PI/glbSize[mu];
-    
-    // //add the fractional phase
-    // NISSA_PARALLEL_LOOP(ivol,0,locVol)
-    //   {
-    // 	//compute phase exponent
-    // 	double arg=0;
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-    // 	//compute the phase
-    // 	complex ph={cos(arg),sin(arg)};
-	
-    // 	//adapt the phase
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  for(int nu=0;nu<NDIM;nu++)
-    // 	    safe_complex_prod(out[ivol][mu][nu],in[ivol][mu][nu],ph);
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-    
-    //compute the main part of the fft
-    CRASH("reimplement");
-    // fft4d((complex*)out,(complex*)out,dirs,sizeof(spin1prop)/sizeof(complex),sign[source_or_sink],1);
-    
-    //multiply by exp(i -(p_mu-p_nu)/2) and put 1/vol
-    // NISSA_PARALLEL_LOOP(imom,0,locVol)
-    //   {
-    // 	complex ph[NDIM];
-    // 	for(int mu=0;mu<NDIM;mu++)
-    // 	  {
-    // 	    double pmu=sign[source_or_sink]*dirs[mu]*M_PI*(2*glbCoordOfLoclx[imom][mu]+bc[mu]*include_phases)/glbSize[mu];
-    // 	    double pmuh=pmu*0.5;
-    // 	    ph[mu][RE]=cos(pmuh);
-    // 	    ph[mu][IM]=sin(pmuh);
-    // 	  }
-	
-    // 	for(int mu=0;mu<4;mu++)
-    // 	  for(int nu=0;nu<4;nu++)
-    // 	    {
-    // 	      safe_complex_prod      (out[imom][mu][nu],out[imom][mu][nu],ph[mu]);
-    // 	      safe_complex_conj2_prod(out[imom][mu][nu],out[imom][mu][nu],ph[nu]);
-    // 	    }
-    //   }
-    // NISSA_PARALLEL_LOOP_END;
-    // set_borders_invalid(out);
-  }
-  
-  void pass_spin1field_from_mom_to_x_space(LxField<spin1field>& out,
-					   const LxField<spin1field>& in,
-					   const WhichDirs& dirs,
-					   const Momentum& bc,
-					   const int& source_or_sink,
-					   const bool& include_phases)
-  {
-    //+1 if sink, -1 if source
-    constexpr std::array<int,2> sign={-1,+1};
-    const int s=sign[source_or_sink]*include_phases;
-    
-    //multiply by exp(i p_mu/2)
-    PAR(0,locVol,
-	CAPTURE(dirs,include_phases,si=sign[source_or_sink],bc,
-		TO_WRITE(out),
-		TO_READ(in)),imom,
-      {
-	complex ph[NDIM];
-	for(int mu=0;mu<NDIM;mu++)
-	  {
-	    double pmu=dirs[mu]*si*M_PI*(2*glbCoordOfLoclx[imom][mu]+bc[mu]*include_phases)/glbSize[mu];
-	    double pmuh=pmu*0.5;
-	    ph[mu][RE]=cos(pmuh);
-	    ph[mu][IM]=sin(pmuh);
-	  }
-	
-	for(int mu=0;mu<NDIM;mu++)
-	  safe_complex_prod(out[imom][mu],in[imom][mu],ph[mu]);
-      });
-    
-    //compute the main part of the fft
-    fft4d(out,allDirs,sign[source_or_sink],0);
-    
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,locVol,
-	CAPTURE(steps,
-		TO_WRITE(out)),
-	ivol,
-      {
-	//compute phase exponent
-	double arg=0;
-	for(int mu=0;mu<NDIM;mu++)
-	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-	//compute the phase
-	complex ph={cos(arg),sin(arg)};
-	
-	//adapt the phase
-	for(int mu=0;mu<NDIM;mu++)
-	  safe_complex_prod(out[ivol][mu],out[ivol][mu],ph);
-      });
-  }
-  
-  void pass_spin1field_from_x_to_mom_space(LxField<spin1field>& out,
-					   const LxField<spin1field>& in,
-					   const WhichDirs& dirs,
-					   const Momentum& bc,
-					   const int& source_or_sink,
-					   const bool& include_phases)
-  {
-    //-1 if sink, +1 if source
-    constexpr std::array<int,2> sign={+1,-1};
-    const int s=sign[source_or_sink]*include_phases;
-    
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,locVol,
-	CAPTURE(steps,
+    PAR(0,
+	locVol,
+	CAPTURE(dirs,
+		bc,
+		include_phases,
+		sign,
 		TO_WRITE(out),
 		TO_READ(in)),
-	ivol,
-      {
-	//compute phase exponent
-	double arg=0;
-	for(int mu=0;mu<NDIM;mu++)
-	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-	//compute the phase
-	complex ph={cos(arg),sin(arg)};
-	
-	//adapt the phase
-	for(int mu=0;mu<NDIM;mu++)
-	  safe_complex_prod(out[ivol][mu],in[ivol][mu],ph);
-      });
-    
-    //compute the main part of the fft
-    fft4d(out,allDirs,sign[source_or_sink],1);
-    
-    //multiply by exp(-i p_mu/2)
-    PAR(0,locVol,
-	CAPTURE(dirs,bc,include_phases,
-		si=sign[source_or_sink],
-		TO_WRITE(out)),
 	imom,
       {
 	complex ph[NDIM];
 	for(int mu=0;mu<NDIM;mu++)
 	  {
-	    const double pmu=dirs[mu]*si*M_PI*(2*glbCoordOfLoclx[imom][mu]+bc[mu]*include_phases)/glbSize[mu];
+	    const double pmu=dirs[mu]*sign*M_PI*(2*glbCoordOfLoclx[imom][mu]+bc[mu]*include_phases)/glbSize[mu];
 	    const double pmuh=pmu*0.5;
 	    ph[mu][RE]=cos(pmuh);
 	    ph[mu][IM]=sin(pmuh);
 	  }
 	
 	for(int mu=0;mu<NDIM;mu++)
-	  safe_complex_prod(out[imom][mu],out[imom][mu],ph[mu]);
+	  {
+	    if constexpr(NLorentz==1)
+	      safe_complex_prod(out[imom][mu],in[imom][mu],ph[mu]);
+	    else
+	      for(int nu=0;nu<NDIM;nu++)
+		{
+		  safe_complex_prod(out[imom][mu][nu],in[imom][mu][nu],ph[mu]);
+		  safe_complex_conj2_prod(out[imom][mu][nu],out[imom][mu][nu],ph[nu]);
+		}
+	      }
       });
   }
   
-  void pass_spin_from_mom_to_x_space(LxField<spin>& out,
-				     const LxField<spin>& in,
-				     const WhichDirs& dirs,
-				     const Momentum& bc,
-				     const int& source_or_sink,
-				     const bool& include_phases)
+  /// Multiply all components by the phase exp(i*sum_mu steps_mu*x_mu)
+  template <typename T>
+  void multiply_by_fractional_phase(LxField<T>& out,
+				    const LxField<T>& in,
+				    const Momentum& steps)
   {
+    /// Number of array indices, including the real and imaginary one of complex
+    constexpr int rank=std::rank_v<T>;
+    static_assert(rank==2 or rank==3,"Field must be a vector or matrix of complex");
     
-    constexpr std::array<int,2> sign={-1,+1};
-    const int s=sign[source_or_sink]*include_phases;
-    
-    //compute the main part of the fft
-    CRASH("reimplement");
-    // fft4d((complex*)out,(complex*)in,dirs,sizeof(spin)/sizeof(complex),sign[source_or_sink],0);
-    
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,locVol,
-	CAPTURE(steps,
-		TO_WRITE(out)),
-	ivol,
-      {
-	//compute phase exponent
-	double arg=0;
-	for(int mu=0;mu<NDIM;mu++)
-	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-	//compute the phase
-	complex ph={cos(arg),sin(arg)};
-	
-	//adapt the phase
-	for(int id=0;id<NDIRAC;id++)
-	  safe_complex_prod(out[ivol][id],out[ivol][id],ph);
-      });
-  }
-  
-  void pass_spin_from_x_to_mom_space(LxField<spin>& out,
-				     const LxField<spin>& in,
-				     const WhichDirs& dirs,
-				     const Momentum& bc,
-				     const int& source_or_sink,
-				     const bool& include_phases)
-  {
-    constexpr std::array<int,2> sign={+1,-1};
-    const int s=sign[source_or_sink]*include_phases;
-    
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,locVol,
+    PAR(0,
+	locVol,
 	CAPTURE(steps,
 		TO_WRITE(out),
 		TO_READ(in)),
 	ivol,
       {
-	//compute phase exponent
 	double arg=0;
 	for(int mu=0;mu<NDIM;mu++)
 	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
 	
-	//compute the phase
-	complex ph={cos(arg),sin(arg)};
+	const complex ph={cos(arg),sin(arg)};
 	
-	//adapt the phase
-	for(int id=0;id<NDIRAC;id++)
-	  safe_complex_prod(out[ivol][id],in[ivol][id],ph);
+	for(int i=0;i<(int)std::extent_v<T,0>;i++)
+	  if constexpr(rank==2)
+	    safe_complex_prod(out[ivol][i],in[ivol][i],ph);
+	  else
+	    for(int j=0;j<(int)std::extent_v<T,1>;j++)
+	      safe_complex_prod(out[ivol][i][j],in[ivol][i][j],ph);
       });
-    
-    //compute the main part of the fft
-    CRASH("reimplement");
-    // fft4d((complex*)out,(complex*)out,dirs,sizeof(spin)/sizeof(complex),sign[source_or_sink],1);
   }
   
-  void pass_spincolor_from_mom_to_x_space(LxField<spincolor>& out,
-					  const LxField<spincolor>& in,
-					  const WhichDirs& dirs,
-					  const Momentum& bc,
-					  const int& source_or_sink,
-					  const bool& include_phases)
+  /// Steps of the phase compensating the boundary conditions, with sign +1 or -1
+  inline Momentum fractional_phase_steps(const WhichDirs& dirs,
+					 const Momentum& bc,
+					 const int& s)
   {
+    Momentum steps;
+    for(int mu=0;mu<NDIM;mu++)
+      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
+    
+    return steps;
+  }
+  
+  /// Pass a field from momentum to coordinate space, interpreting the free index as source or sink
+  ///
+  /// NLorentz counts the indices getting the half-link phase, as in multiply_by_half_link_phases
+  template <int NLorentz,
+	    typename T>
+  void pass_field_from_mom_to_x_space(LxField<T>& out,
+				      const LxField<T>& in,
+				      const WhichDirs& dirs,
+				      const Momentum& bc,
+				      const int& source_or_sink,
+				      const bool& include_phases)
+  {
+    // +1 if sink, -1 if source
     constexpr std::array<int,2> sign={-1,+1};
     const int s=sign[source_or_sink]*include_phases;
     
-    //compute the main part of the fft
-    out=in;
+    if constexpr(NLorentz>0)
+      multiply_by_half_link_phases<NLorentz>(out,in,dirs,bc,sign[source_or_sink],include_phases);
+    else
+      if(&out!=&in)
+	out=in;
+    
     fft4d(out,dirs,sign[source_or_sink],0);
-    
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,
-	locVol,
-	CAPTURE(steps,
-		TO_READ(in),
-		TO_WRITE(out)),
-	ivol,
-      {
-	//compute phase exponent
-	double arg=0;
-	for(int mu=0;mu<NDIM;mu++)
-	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-	//compute the phase
-	const complex ph={cos(arg),sin(arg)};
-	
-	//adapt the phase
-	for(int id=0;id<NDIRAC;id++)
-	  for(int ic=0;ic<NCOL;ic++)
-	    safe_complex_prod(out[ivol][id][ic],out[ivol][id][ic],ph);
-      });
+    multiply_by_fractional_phase(out,out,fractional_phase_steps(dirs,bc,s));
   }
   
-  void pass_spincolor_from_x_to_mom_space(LxField<spincolor>& out,
-					  const LxField<spincolor>& in,
-					  const WhichDirs& dirs,
-					  const Momentum& bc,
-					  const int& source_or_sink,
-					  const bool& include_phases)
+  /// Pass a field from coordinate to momentum space, inverting pass_field_from_mom_to_x_space
+  template <int NLorentz,
+	    typename T>
+  void pass_field_from_x_to_mom_space(LxField<T>& out,
+				      const LxField<T>& in,
+				      const WhichDirs& dirs,
+				      const Momentum& bc,
+				      const int& source_or_sink,
+				      const bool& include_phases)
   {
+    // -1 if sink, +1 if source
     constexpr std::array<int,2> sign={+1,-1};
     const int s=sign[source_or_sink]*include_phases;
     
-    //compute steps
-    Momentum steps;
-    for(int mu=0;mu<NDIM;mu++)
-      steps[mu]=dirs[mu]*s*bc[mu]*M_PI/glbSize[mu];
-    
-    //add the fractional phase
-    PAR(0,
-	locVol,
-	CAPTURE(steps,
-		TO_READ(in),
-		TO_WRITE(out)),
-	ivol,
-      {
-	//compute phase exponent
-	double arg=0;
-	for(int mu=0;mu<NDIM;mu++)
-	  arg+=steps[mu]*glbCoordOfLoclx[ivol][mu];
-	
-	//compute the phase
-	complex ph={cos(arg),sin(arg)};
-	
-	//adapt the phase
-	for(int id=0;id<NDIRAC;id++)
-	  for(int ic=0;ic<NCOL;ic++)
-	    safe_complex_prod(out[ivol][id][ic],in[ivol][id][ic],ph);
-      });
-    
-    //compute the main part of the fft
+    multiply_by_fractional_phase(out,in,fractional_phase_steps(dirs,bc,s));
     fft4d(out,dirs,sign[source_or_sink],1);
+    
+    if constexpr(NLorentz>0)
+      multiply_by_half_link_phases<NLorentz>(out,out,dirs,bc,sign[source_or_sink],include_phases);
   }
+  
+  // spin1field and spin1prop coincide with spin and spinspin as types, so the kind is explicit
+#define INSTANTIATE_PASS(TYPE,NLORENTZ)					\
+  void pass_ ## TYPE ## _from_mom_to_x_space(LxField<TYPE>& out,	\
+					     const LxField<TYPE>& in,	\
+					     const WhichDirs& dirs,	\
+					     const Momentum& bc,	\
+					     const int& source_or_sink,	\
+					     const bool& include_phases) \
+  {									\
+    pass_field_from_mom_to_x_space<NLORENTZ>(out,in,dirs,bc,source_or_sink,include_phases); \
+  }									\
+									\
+  void pass_ ## TYPE ## _from_x_to_mom_space(LxField<TYPE>& out,	\
+					     const LxField<TYPE>& in,	\
+					     const WhichDirs& dirs,	\
+					     const Momentum& bc,	\
+					     const int& source_or_sink,	\
+					     const bool& include_phases) \
+  {									\
+    pass_field_from_x_to_mom_space<NLORENTZ>(out,in,dirs,bc,source_or_sink,include_phases); \
+  }
+  
+  INSTANTIATE_PASS(spinspin,0)
+  INSTANTIATE_PASS(spin,0)
+  INSTANTIATE_PASS(spincolor,0)
+  INSTANTIATE_PASS(spin1field,1)
+  INSTANTIATE_PASS(spin1prop,2)
+  
+#undef INSTANTIATE_PASS
 }
