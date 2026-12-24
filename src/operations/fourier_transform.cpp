@@ -54,14 +54,18 @@ namespace nissa
 	for(int mu=0;mu<NDIM;mu++)
 	  {
 	    if constexpr(NLorentz==1)
-	      safe_complex_prod(out[imom][mu],in[imom][mu],ph[mu]);
-	    else
-	      for(int nu=0;nu<NDIM;nu++)
-		{
-		  safe_complex_prod(out[imom][mu][nu],in[imom][mu][nu],ph[mu]);
-		  safe_complex_conj2_prod(out[imom][mu][nu],out[imom][mu][nu],ph[nu]);
-		}
+	      {
+		safe_complex_prod(out[imom][mu],in[imom][mu],ph[mu]);
 	      }
+	    else
+	      {
+		for(int nu=0;nu<NDIM;nu++)
+		  {
+		    safe_complex_prod(out[imom][mu][nu],in[imom][mu][nu],ph[mu]);
+		    safe_complex_conj2_prod(out[imom][mu][nu],out[imom][mu][nu],ph[nu]);
+		  }
+	      }
+	  }
       });
   }
   
@@ -89,11 +93,17 @@ namespace nissa
 	const complex ph={cos(arg),sin(arg)};
 	
 	for(int i=0;i<(int)std::extent_v<T,0>;i++)
-	  if constexpr(rank==2)
-	    safe_complex_prod(out[ivol][i],in[ivol][i],ph);
-	  else
-	    for(int j=0;j<(int)std::extent_v<T,1>;j++)
-	      safe_complex_prod(out[ivol][i][j],in[ivol][i][j],ph);
+	  {
+	    if constexpr(rank==2)
+	      {
+		safe_complex_prod(out[ivol][i],in[ivol][i],ph);
+	      }
+	    else
+	      {
+		for(int j=0;j<(int)std::extent_v<T,1>;j++)
+		  safe_complex_prod(out[ivol][i][j],in[ivol][i][j],ph);
+	      }
+	  }
       });
   }
   
