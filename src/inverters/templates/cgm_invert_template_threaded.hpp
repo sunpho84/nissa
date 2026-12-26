@@ -302,7 +302,7 @@ namespace nissa
     cgm_inv_over_time+=overhead;
     
     for(size_t phase=0;phase<timing.phases.size();phase++)
-      MASTER_PRINTF("FP%zu CGM overhead %zu: %.6f s per solve\n",
+      VERBOSITY_LV2_MASTER_PRINTF("FP%zu CGM overhead %zu: %.6f s per solve\n",
                     8*sizeof(Fund),phase+1,timing.phases[phase]/timing.overhead.calls);
   }
 }
