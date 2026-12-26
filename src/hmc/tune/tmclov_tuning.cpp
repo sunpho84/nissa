@@ -149,12 +149,12 @@ namespace nissa
       density.reset();
       summ_the_bilinear(density,b,base_gamma[0],a);
       
-      std::vector<complex> sums(glbSize[0]);
-      glb_reduce(sums.data(),density,locVol,glbSize[0],locSize[0],glbCoordOfLoclx[0][0]);
+      PROVIDE_COMPLEX_VECTOR(sums,glbSize[0]);
+      glb_reduce(sums,density,locVol,glbSize[0],locSize[0],glbCoordOfLoclx[0][0]);
       
       complex_put_to_zero(res);
-      for(const complex& c : sums)
-	complex_summassign(res,c);
+      for(int t=0;t<glbSize[0];t++)
+	complex_summassign(res,sums[t]);
     }
   }
   
@@ -265,8 +265,8 @@ namespace nissa
 			const int t0)
     {
       // Sum each time slice, the density being used as workspace
-      std::vector<complex> sums(T);
-      glb_reduce(sums.data(),density,locVol,T,locSize[0],glbCoordOfLoclx[0][0]);
+      PROVIDE_COMPLEX_VECTOR(sums,T);
+      glb_reduce(sums,density,locVol,T,locSize[0],glbCoordOfLoclx[0][0]);
       
       const double norm=sign[icorr]*factor/(glbSpatVol*nhits);
       for(int t=0;t<T;t++)
