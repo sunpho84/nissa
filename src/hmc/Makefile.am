@@ -23,7 +23,9 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/multipseudo/Omelyan_integrator.cpp \
 	%D%/multipseudo/quark_force.cpp \
 	%D%/multipseudo/set_expansions.cpp \
-	%D%/multipseudo/theory_action.cpp
+	%D%/multipseudo/theory_action.cpp \
+	%D%/tune/tmclov_tuning.cpp \
+	%D%/tune/tmclov_tuning_analysis.cpp
 
 include_HEADERS+= \
 	%D%/backfield.hpp \
@@ -55,4 +57,6 @@ include_HEADERS+= \
 	%D%/multipseudo/Omelyan_integrator.hpp \
 	%D%/multipseudo/quark_force.hpp \
 	%D%/multipseudo/set_expansions.hpp \
-	%D%/multipseudo/theory_action.hpp
+	%D%/multipseudo/theory_action.hpp \
+	%D%/tune/tmclov_tuning.hpp \
+	%D%/tune/tmclov_tuning_analysis.hpp

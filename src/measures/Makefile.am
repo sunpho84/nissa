@@ -13,7 +13,6 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/fermions/spinpol.cpp \
 	%D%/fermions/stag.cpp \
 	%D%/fermions/tm_corr_op.cpp \
-	%D%/fermions/tm_tuning.cpp \
 	%D%/fermions/zumba.cpp \
 	%D%/gauge/all_rectangles.cpp \
 	%D%/gauge/pline.cpp \
@@ -35,7 +34,6 @@ include_HEADERS+= \
 	%D%/fermions/spinpol.hpp \
 	%D%/fermions/stag.hpp \
 	%D%/fermions/tm_corr_op.hpp \
-	%D%/fermions/tm_tuning.hpp \
 	%D%/fermions/zumba.hpp \
 	%D%/gauge/all_rectangles.hpp \
 	%D%/gauge/pline.hpp \

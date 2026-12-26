@@ -270,7 +270,11 @@ MeasMinMaxEigenval DEBUG_PRINTF("Found MeasMinMaxEigenval\n");return TK_MEAS_MIN
 MeasZumba DEBUG_PRINTF("Found MeasZumba\n");return TK_MEAS_ZUMBA;
 MeasSpinPol DEBUG_PRINTF("Found MeasSpinPol\n");return TK_MEAS_SPINPOL;
 MeasSpectrProj DEBUG_PRINTF("Found MeasSpectrProj\n");return TK_SPECTR_PROJ;
-MeasTMTuning DEBUG_PRINTF("Found MeasTMTuning\n");return TK_TM_TUNING;
+MeasTmclovTuning DEBUG_PRINTF("Found MeasTmclovTuning\n");return TK_MEAS_TMCLOV_TUNING;
+NConfs DEBUG_PRINTF("Found NConfs\n");return TK_NCONFS;
+Flavour DEBUG_PRINTF("Found Flavour\n");return TK_FLAVOUR;
+AnalysisPath DEBUG_PRINTF("Found AnalysisPath\n");return TK_ANALYSIS_PATH;
+NSeaHits DEBUG_PRINTF("Found NSeaHits\n");return TK_NSEAHITS;
 MeasElleSettete DEBUG_PRINTF("Found MeasElleSettete\n");return TK_MEAS_ELLESETTETE;
 
  /* parameters for PutPourri */

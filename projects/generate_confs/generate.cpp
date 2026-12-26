@@ -572,7 +572,10 @@ void measurements(EoField<quad_su3>& temp,
 	//RANGE_FERMIONIC_MEAS_DEAD(drv,nucleon_corr);
 	RANGE_FERMIONIC_MEAS(drv,meson_corr);
 	RANGE_FERMIONIC_MEAS_DEAD(drv,spectral_proj);
-	RANGE_FERMIONIC_MEAS_DEAD(drv,tm_tuning);
+	
+	for(const TmclovTuningMeasPars& pars : drv->tmclov_tuning_meas)
+	  if(pars.measure_is_due(itheory,iconf))
+	    measure_tmclov_tuning(temp,drv->theories[itheory],pars,iconf,conf_created);
       }
   
   meas_time+=take_time();

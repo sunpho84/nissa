@@ -86,6 +86,8 @@
 #include "hmc/multipseudo/set_expansions.hpp"
 #include "hmc/multipseudo/theory_action.hpp"
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
+#include "hmc/tune/tmclov_tuning.hpp"
+#include "hmc/tune/tmclov_tuning_analysis.hpp"
 
 #include "inverters/staggered/cg_invert_stD.hpp"
 #include "inverters/twisted_mass/cg_128_invert_tmQ2.hpp"
@@ -124,7 +126,6 @@
 #include "measures/fermions/spinpol.hpp"
 #include "measures/fermions/stag.hpp"
 #include "measures/fermions/tm_corr_op.hpp"
-#include "measures/fermions/tm_tuning.hpp"
 #include "measures/fermions/zumba.hpp"
 
 #include "measures/gauge/all_rectangles.hpp"
