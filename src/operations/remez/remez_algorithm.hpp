@@ -178,6 +178,19 @@ namespace nissa
       return rtn;
     }
     
+    /// Description of the approximated function, as rat_approx_t::functionStr
+    std::string function_str() const
+    {
+      rat_approx_t appr;
+      appr.num=num;
+      appr.den=den;
+      appr.shiftNum=shiftNum;
+      appr.shiftDen=shiftDen;
+      appr.ratio=ratio;
+      
+      return appr.functionStr();
+    }
+    
     //calculate function required for the approximation, or its error
     float_high_prec_t func_to_approx(const float_high_prec_t& x) const
     {
@@ -297,17 +310,10 @@ namespace nissa
 	  // 3) find maxima and minima
 	  if(iter==0 || (spread>approx_tolerance && (farther>target_err || not consider_err))) new_step(iter);
 	  
+	  // The step stalled before equioscillation: the caller moves to more terms, so this is no failure
 	  if(delta<approx_tolerance)
-	    {
-	      WARNING("reached precision %lg while computing %d terms approximation of x^(%d/%d) with tolerance %lg\n",
-		      spread.get_d(),degree,num,den,approx_tolerance);
-	      MASTER_PRINTF("precision not enough to reach %lg precision requested!!!\n",approx_tolerance);
-#if HIGH_PREC_TYPE==NATIVE_HIGH_PREC
-	      MASTER_PRINTF("use GMP if possible!\n");
-#else
-	      MASTER_PRINTF("compile with higher precision!\n");
-#endif
-	    }
+	    VERBOSITY_LV2_MASTER_PRINTF("Remez with %d terms stalled at error spread %lg, above %lg, for %s\n",
+					degree,spread.get_d(),approx_tolerance,function_str().c_str());
 	  iter++;
 	}
       //while(float_high_prec_t_is_greater(spread,approx_tolerance));

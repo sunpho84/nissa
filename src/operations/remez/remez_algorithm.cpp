@@ -213,11 +213,25 @@ namespace nissa
   //find nmax_err_points+1 extrema of Chebyshev polynomial
   void rat_approx_finder_t::find_cheb()
   {
-    double coeff=(maximum-minimum)/(exp(1)-1);
+    // The error of powers and their ratios oscillates evenly in log(x), so Chebyshev points are mapped geometrically
+    const bool geometric=
+      minimum>0;
+    const double coeff=
+      geometric?log(maximum/minimum):(maximum-minimum)/(exp(1)-1);
+
+    auto place=
+      [&](const double angle)
+      {
+	const double t=
+	  0.5*(1-cos(angle));
+
+	return geometric?(minimum*exp(t*coeff)):(minimum+(exp(t)-1)*coeff);
+      };
+
     for(int i=0;i<nmax_err_points;i++)
       {
-	xmax[i]=minimum+(exp(0.5*(1-cos((M_PI*i)/nzero_err_points)))-1)*coeff;
-	zero[i]=minimum+(exp(0.5*(1-cos(M_PI*(2*i+1)/(2*nzero_err_points))))-1)*coeff;
+	xmax[i]=place((M_PI*i)/nzero_err_points);
+	zero[i]=place(M_PI*(2*i+1)/(2*nzero_err_points));
       }
   }
   
@@ -497,8 +511,8 @@ namespace nissa
 	    
 	    //check if found
 	    found=(err<=maxerr);
-	    VERBOSITY_LV3_MASTER_PRINTF("Approx x^(%d/%d) with %d poles can make an error of %lg when %lg required, found: %d\n",
-					num,den,degree,err,maxerr,found);
+	    VERBOSITY_LV3_MASTER_PRINTF("Approx %s with %d poles can make an error of %lg when %lg required, found: %d\n",
+					appr.functionStr().c_str(),degree,err,maxerr,found);
 	    
 	    //if not found increase number of poles
 	    if(!found)degree++;
