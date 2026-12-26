@@ -261,6 +261,9 @@ namespace nissa
     MPI_Bcast(&rat->num,1,MPI_INT,rankFrom,MPI_COMM_WORLD);
     MPI_Bcast(&rat->den,1,MPI_INT,rankFrom,MPI_COMM_WORLD);
     MPI_Bcast(&rat->cons,1,MPI_DOUBLE,rankFrom,MPI_COMM_WORLD);
+    MPI_Bcast(&rat->shiftNum,1,MPI_DOUBLE,rankFrom,MPI_COMM_WORLD);
+    MPI_Bcast(&rat->shiftDen,1,MPI_DOUBLE,rankFrom,MPI_COMM_WORLD);
+    MPI_Bcast(&rat->ratio,1,MPI_CXX_BOOL,rankFrom,MPI_COMM_WORLD);
     MPI_Bcast(rat->poles.data(),rat->degree(),MPI_DOUBLE,rankFrom,MPI_COMM_WORLD);
     MPI_Bcast(rat->weights.data(),rat->degree(),MPI_DOUBLE,rankFrom,MPI_COMM_WORLD);
   }
