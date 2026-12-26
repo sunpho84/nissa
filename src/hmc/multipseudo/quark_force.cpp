@@ -86,8 +86,19 @@ namespace nissa
 	      tp.backfield[iflav];
 	    const rat_approx_t& app=
 	      appr[ifactor*nappr_per_quark+RAT_APPR_QUARK_FORCE];
-	    VERBOSITY_LV2_MASTER_PRINTF("Computing quark force for factor %zu/%zu of flavour %d/%d, pseudofermion %zu/%zu\n",
-					ifactor+1,factors.size(),iflav+1,tp.nflavs(),ipf+1,pf[ifactor].size());
+	    
+	    // Identify the factor whose solver iterations follow: its shifts set the cost
+	    const std::string determinant=
+	      factor.ratio?
+	      combine("det[(A+%lg)/(A+%lg)]",factor.shiftNum,factor.shiftDen):
+	      combine("det(A+%lg)",factor.shiftNum);
+	    const std::string poles=
+	      (app.degree()==1)?
+	      combine("pole %lg",app.poles[0]):
+	      combine("%d poles from %lg",app.degree(),app.poles[0]);
+	    VERBOSITY_LV1_MASTER_PRINTF("Quark force of level %d, factor %zu/%zu: flavour %s, %s, %s, pseudofermion %zu/%zu\n",
+					factor.level,ifactor+1,factors.size(),q.name.c_str(),determinant.c_str(),poles.c_str(),
+					ipf+1,pf[ifactor].size());
 	    
 	    switch(q.discretiz)
 	      {
