@@ -76,6 +76,44 @@ namespace nissa
     }
   };
   
+  /// Force and solver cost of one determinant factor
+  struct FactorForceStatistics
+  {
+    /// Projected force of the factor, sampled where the total fermion force is
+    ForceStatistics force;
+    
+    /// Force evaluations, the two of a displaced force included
+    int evaluations{0};
+    
+    /// Time spent in the evaluations, from the solves to the unprojected force
+    double seconds{0};
+    
+    /// Solver iterations in double precision
+    int64_t doubleIterations{0};
+    
+    /// Solver iterations in single precision
+    int64_t singleIterations{0};
+    
+    /// Append the force moments and the cost, labelled by the description of the factor
+    void report(FILE* file,
+                const int trajectory,
+                const int nsteps,
+                const int substeps,
+                const int index,
+                const FermionFactor& factor,
+                const double nlinks) const
+    {
+      if(evaluations>0)
+        master_fprintf(file,
+                       "Trajectory %d NSteps %d NSubSteps %d factor %d flavour %d level %d shift_num %.16g shift_den %.16g ratio %d samples %d mean_norm2 %.16g variance_norm2 %.16g max_norm2 %.16g rms_per_link %.16g evaluations %d force_seconds %.6f diagnostic_seconds %.6f double_iterations %lld single_iterations %lld\n",
+                       trajectory,nsteps,substeps,index,factor.flavour,factor.level,
+                       factor.shiftNum,factor.ratio?factor.shiftDen:0.0,factor.ratio,
+                       force.samples,force.mean,force.samples>1?force.m2/(force.samples-1):0,
+                       force.maximum,std::sqrt(force.mean/nlinks),evaluations,seconds,
+                       force.diagnosticTime,(long long)doubleIterations,(long long)singleIterations);
+    }
+  };
+  
   /// Diagnostics collected during one forward molecular dynamics trajectory
   struct ForceDiagnostics
   {
@@ -93,6 +131,19 @@ namespace nissa
     
     /// Sum of paired deviations for covariance of the two squared norms
     double crossM2{0};
+    
+    /// Statistics of each determinant factor, indexed as fermion_factors lists them
+    std::vector<FactorForceStatistics> factors;
+    
+    /// Total time spent measuring the factors, to be kept out of the fermion force time
+    double factorDiagnosticTime() const
+    {
+      double time=0;
+      for(const FactorForceStatistics& factor : factors)
+        time+=factor.force.diagnosticTime;
+      
+      return time;
+    }
     
     /// Pair an outer force with the last gauge kick, which leaves the gauge field fixed
     void pair()

@@ -7,13 +7,16 @@
 namespace nissa
 {
   /// Compute the quark force used by molecular dynamics and record optional diagnostics
+  ///
+  /// Only determinant factors on the given level contribute, all of them when it is negative
   void compute_md_quark_force(EoField<quad_su3>& F,
                               EoField<quad_su3>& conf,
                               std::vector<std::vector<pseudofermion_t>>& pf,
                               theory_pars_t& theory_pars,
                               hmc_evol_pars_t& simul_pars,
                               std::vector<rat_approx_t>& rat_appr,
-                              ForceDiagnostics* diagnostics);
+                              ForceDiagnostics* diagnostics,
+                              const int level=-1);
 
   /// Apply a quark-force kick evaluated at a temporary force-displaced gauge configuration
   void evolve_momenta_with_displaced_quark_force(EoField<quad_su3>& H,
@@ -24,7 +27,8 @@ namespace nissa
                                                  std::vector<rat_approx_t>& rat_appr,
                                                  const double displacement,
                                                  const double dt,
-                                                 ForceDiagnostics* diagnostics);
+                                                 ForceDiagnostics* diagnostics,
+                                                 const int level=-1);
 
   /// Evolve an RHMC trajectory with the nested Omelyan integrator
   ///

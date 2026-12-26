@@ -10,6 +10,7 @@
 
 #include "operations/gaugeconf.hpp"
 
+#include "fermion_factors.hpp"
 #include "quark_force.hpp"
 
 #define TOPO_MICRO 0
@@ -67,10 +68,11 @@ namespace nissa
 					  LxField<quad_su3>& lx_conf,
 					  const theory_pars_t& theory_pars,
 					  const hmc_evol_pars_t& simul,
+					  const double parentDt,
 					  ForceStatistics* statistics)
   {
-    //macro step or micro step
-    const double dt=simul.traj_length/simul.nmd_steps/simul.ngauge_substeps/2,
+    // Cover half a step of the innermost fermion level
+    const double dt=parentDt/simul.ngauge_substeps/2,
       dth=dt/2,ldt=dt*omelyan_lambda,l2dt=2*omelyan_lambda*dt,uml2dt=(1-2*omelyan_lambda)*dt;
     const int nsteps=simul.ngauge_substeps;
     LxField<quad_su3> aux_F("aux_F");
@@ -117,6 +119,7 @@ namespace nissa
 					  EoField<quad_su3>& conf_eo,
 					  theory_pars_t& theory_pars,
 					  hmc_evol_pars_t& simul,
+					  const double parentDt,
 					  ForceStatistics* statistics)
   {
     LxField<quad_su3> H_lx("H_lx");
@@ -125,7 +128,7 @@ namespace nissa
     paste_eo_parts_into_lx_vector(H_lx,H_eo);
     paste_eo_parts_into_lx_vector(conf_lx,conf_eo);
     
-    Omelyan_pure_gauge_evolver_lx_conf(H_lx,conf_lx,theory_pars,simul,statistics);
+    Omelyan_pure_gauge_evolver_lx_conf(H_lx,conf_lx,theory_pars,simul,parentDt,statistics);
     
     split_lx_vector_into_eo_parts(H_eo,H_lx);
     split_lx_vector_into_eo_parts(conf_eo,conf_lx);
@@ -140,14 +143,18 @@ namespace nissa
                               theory_pars_t& theory_pars,
                               hmc_evol_pars_t& simul_pars,
                               std::vector<rat_approx_t>& rat_appr,
-                              ForceDiagnostics* diagnostics)
+                              ForceDiagnostics* diagnostics,
+                              const int level)
   {
     auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
     const double start=statistics?take_time():0;
-    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force);
+    const double factorTime=diagnostics?diagnostics->factorDiagnosticTime():0;
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force,level,
+                        diagnostics?&diagnostics->factors:nullptr);
     if(statistics)
       {
-        statistics->addComputingNorm(F,start);
+        // The factor measurements are not part of the force time
+        statistics->addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime);
         diagnostics->pair();
       }
   }
@@ -160,21 +167,26 @@ namespace nissa
                                                  std::vector<rat_approx_t>& rat_appr,
                                                  const double displacement,
                                                  const double dt,
-                                                 ForceDiagnostics* diagnostics)
+                                                 ForceDiagnostics* diagnostics,
+                                                 const int level)
   {
     EoField<quad_su3> F("displaced_quark_force");
     EoField<quad_su3> displaced("displaced_quark_conf",WITH_HALO_EDGES);
     
     auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
+    auto* factors=diagnostics?&diagnostics->factors:nullptr;
     const double start=statistics?take_time():0;
+    const double factorTime=diagnostics?diagnostics->factorDiagnosticTime():0;
+    
     // Freeze the direction F(U), then reuse F to hold F(U_star)
-    // U_star=exp(displacement*F(U))*U, while conf and pseudofermions are retained
-    compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,nullptr);
+    // U_star=exp(displacement*F(U))*U, while conf and pseudofermions are retained.
+    // The cost of both forces is counted per factor, the norms only of the one entering the momenta
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force,level,factors,false);
     displace_eo_conf_with_force(displaced,conf,F,displacement);
-    compute_md_quark_force(F,displaced,pf,theory_pars,simul_pars,rat_appr,nullptr);
+    compute_quark_force(F,displaced,pf,theory_pars,rat_appr,simul_pars.md_residue,simul_pars.single_precision_force,level,factors);
     if(statistics)
       {
-        statistics->addComputingNorm(F,start);
+        statistics->addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime);
         diagnostics->pair();
       }
     
@@ -189,12 +201,13 @@ namespace nissa
 				       hmc_evol_pars_t& simul_pars,
 				       std::vector<rat_approx_t>& rat_appr,
 				       const double& dt,
-				       ForceDiagnostics* diagnostics)
+				       ForceDiagnostics* diagnostics,
+				       const int level)
   {
-    VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with quark force, dt=%lg\n",dt);
+    VERBOSITY_LV2_MASTER_PRINTF("Evolving momenta with quark force of level %d, dt=%lg\n",level,dt);
     
     EoField<quad_su3> F("F");
-    compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics);
+    compute_md_quark_force(F,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,level);
     
     //#define DEBUG_FORCE
     
@@ -302,6 +315,65 @@ namespace nissa
     return occupied;
   }
   
+  /// Omelyan integration of one fermion level, whose half-steps integrate the inner levels and finally the gauge action
+  ///
+  /// dt is the step of this level: the outermost one covers the trajectory, an inner one half a step of its parent
+  void Omelyan_level(EoField<quad_su3>& H,
+		     EoField<quad_su3>& conf,
+		     std::vector<std::vector<pseudofermion_t>>& pf,
+		     theory_pars_t& theory_pars,
+		     hmc_evol_pars_t& simul_pars,
+		     std::vector<rat_approx_t>& rat_appr,
+		     ForceDiagnostics* diagnostics,
+		     const std::vector<bool>& occupied,
+		     const int level,
+		     const double dt)
+  {
+    const int nsteps=level_steps(simul_pars,level);
+    const double ldt=dt*omelyan_lambda,l2dt=2*omelyan_lambda*dt,uml2dt=(1-2*omelyan_lambda)*dt;
+    const topotential_pars_t tp=theory_pars.topotential_pars;
+    const bool topoKick=
+      (level==0 and tp.flag and TOPO_EVOLUTION==TOPO_MACRO);
+    
+    const auto kick=
+      [&](const double kickDt)
+      {
+	if(occupied[level])
+	  evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,kickDt,diagnostics,level);
+	
+	if(topoKick)
+	  evolve_eo_momenta_with_topological_force(H,conf,theory_pars.topotential_pars,kickDt);
+      };
+    
+    // Half a step of this level, integrated by the next one or by the gauge action
+    const auto inner=
+      [&]()
+      {
+	if(level+1==simul_pars.nlevels())
+	  Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,dt,diagnostics?&diagnostics->gauge:nullptr);
+	else
+	  Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,level+1,dt/level_steps(simul_pars,level+1)/2);
+      };
+    
+    //     Compute H(t+lambda*dt) i.e. v1=v(t)+a[r(t)]*lambda*dt (first half step)
+    kick(ldt);
+    
+    //         Main loop
+    for(int istep=0;istep<nsteps;istep++)
+      {
+	VERBOSITY_LV1_MASTER_PRINTF("Omelyan %s-step %d/%d of level %d\n",(level==0)?"macro":"nested",istep+1,nsteps,level);
+	
+	//decide if last step is final or not
+	const double last_dt=(istep==(nsteps-1)) ? ldt : l2dt;
+	
+	inner();
+	kick(uml2dt);
+	
+	inner();
+	kick(last_dt);
+      }
+  }
+  
   void Omelyan_integrator(EoField<quad_su3>& H,
 			  EoField<quad_su3>& conf,
 			  std::vector<std::vector<pseudofermion_t>>& pf,
@@ -310,34 +382,10 @@ namespace nissa
 			  std::vector<rat_approx_t>& rat_appr,
 			  ForceDiagnostics* diagnostics)
   {
-    int nsteps=simul_pars.nmd_steps;
-    if(nsteps)
+    if(simul_pars.nmd_steps)
       {
-	//macro step or micro step
-	double dt=simul_pars.traj_length/simul_pars.nmd_steps,
-	  ldt=dt*omelyan_lambda,l2dt=2*omelyan_lambda*dt,uml2dt=(1-2*omelyan_lambda)*dt;
-	topotential_pars_t tp=theory_pars.topotential_pars;
-	
-	//     Compute H(t+lambda*dt) i.e. v1=v(t)+a[r(t)]*lambda*dt (first half step)
-	evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,ldt,diagnostics);
-	if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,ldt);
-	
-	//         Main loop
-	for(int istep=0;istep<nsteps;istep++)
-	  {
-	    VERBOSITY_LV1_MASTER_PRINTF("Omelyan macro-step %d/%d\n",istep+1,nsteps);
-	    
-	    //decide if last step is final or not
-	    double last_dt=(istep==(nsteps-1)) ? ldt : l2dt;
-	    
-	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,diagnostics?&diagnostics->gauge:nullptr);
-	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,uml2dt,diagnostics);
-	    if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,uml2dt);
-	    
-	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,diagnostics?&diagnostics->gauge:nullptr);
-	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,last_dt,diagnostics);
-	    if(tp.flag and TOPO_EVOLUTION==TOPO_MACRO) evolve_eo_momenta_with_topological_force(H,conf,tp,last_dt);
-	  }
+	const auto occupied=occupied_levels(theory_pars,simul_pars);
+	Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,0,simul_pars.traj_length/simul_pars.nmd_steps);
 	
 	//normalize the configuration
 	unitarize_eo_conf_maximal_trace_projecting(conf);
@@ -354,6 +402,7 @@ namespace nissa
                                   EoField<quad_su3>& conf,
                                   const theory_pars_t& theory,
                                   const hmc_evol_pars_t& settings,
+                                  const double parentH,
                                   const bool first,
                                   const bool last,
                                   ForceStatistics* statistics)
@@ -365,9 +414,9 @@ namespace nissa
     paste_eo_parts_into_lx_vector(links,conf);
     const int steps=settings.ngauge_substeps;
     
-    // Integrate kinetic plus gauge action for half an outer step
+    // Integrate kinetic plus gauge action for half a step of the innermost fermion level
     const double h=
-      settings.traj_length/settings.nmd_steps/(2*steps);
+      parentH/(2*steps);
     
     // Previous calls already supplied the initial kick by merging it at their endpoint
     if(first)
@@ -390,6 +439,66 @@ namespace nissa
     split_lx_vector_into_eo_parts(conf,links);
   }
   
+  /// Fourth-order Hessian-free integration of one fermion level, with step h
+  ///
+  /// The half-steps integrate the inner levels, and finally kinetic plus gauge action. Since all the
+  /// actions depend only on the links, the force gradient of each level uses only its own force, and
+  /// boundary kicks of inner calls merge: only a first call kicks first, and a nonfinal call ends with
+  /// the next initial kick
+  void hessian_free_level(EoField<quad_su3>& H,
+			  EoField<quad_su3>& conf,
+			  std::vector<std::vector<pseudofermion_t>>& pf,
+			  theory_pars_t& theory,
+			  hmc_evol_pars_t& settings,
+			  std::vector<rat_approx_t>& poles,
+			  ForceDiagnostics* diagnostics,
+			  const std::vector<bool>& occupied,
+			  const int level,
+			  const double h,
+			  const bool first,
+			  const bool last)
+  {
+    const int nsteps=level_steps(settings,level);
+    
+    const auto kick=
+      [&](const double dt)
+      {
+	if(occupied[level])
+	  evolve_momenta_with_quark_force(H,conf,pf,theory,settings,poles,dt,diagnostics,level);
+      };
+    
+    const auto inner=
+      [&](const bool innerFirst,
+	  const bool innerLast)
+      {
+	if(level+1==settings.nlevels())
+	  hessian_free_gauge_evolver(H,conf,theory,settings,h,innerFirst,innerLast,diagnostics?&diagnostics->gauge:nullptr);
+	else
+	  hessian_free_level(H,conf,pf,theory,settings,poles,diagnostics,occupied,level+1,h/(2*level_steps(settings,level+1)),innerFirst,innerLast);
+      };
+    
+    if(first)
+      kick(h/6);
+    
+    for(int step=0;step<nsteps;step++)
+      {
+	VERBOSITY_LV1_MASTER_PRINTF("HessianFree %s-step %d/%d of level %d\n",(level==0)?"macro":"nested",step+1,nsteps,level);
+	const bool lastStep=
+	  (last and step==nsteps-1);
+	
+	inner(first and step==0,false);
+	
+	// Approximate the directional force derivative with a frozen displacement
+	// Pseudofermions stay fixed; only temporary links enter this force evaluation
+	if(occupied[level])
+	  evolve_momenta_with_displaced_quark_force(H,conf,pf,theory,settings,poles,h*h/24,2*h/3,diagnostics,level);
+	inner(false,lastStep);
+	
+	// Merge adjacent fermion endpoint kicks
+	kick(lastStep?h/6:h/3);
+      }
+  }
+  
   // Apply the same fourth-order composition to S_f and T+S_g
   // Since {S_g,S_f}=0, the outer force-gradient uses only the fermion force
   // Both levels must be fourth order at fixed NSubSteps
@@ -409,25 +518,8 @@ namespace nissa
         if(settings.ngauge_substeps<=0)
           CRASH("HessianFree requires positive NSubSteps");
 	
-        const double h=settings.traj_length/settings.nmd_steps;
-        auto* gauge=diagnostics?&diagnostics->gauge:nullptr;
-        evolve_momenta_with_quark_force(H,conf,pf,theory,settings,poles,h/6,diagnostics);
-        
-        for(int step=0;step<settings.nmd_steps;step++)
-          {
-            VERBOSITY_LV1_MASTER_PRINTF("HessianFree macro-step %d/%d\n",step+1,settings.nmd_steps);
-            hessian_free_gauge_evolver(H,conf,theory,settings,step==0,false,gauge);
-            
-            // Approximate the directional force derivative with a frozen displacement
-            // Pseudofermions stay fixed; only temporary links enter this force evaluation
-            evolve_momenta_with_displaced_quark_force(H,conf,pf,theory,settings,poles,h*h/24,2*h/3,diagnostics);
-            hessian_free_gauge_evolver(H,conf,theory,settings,false,step==settings.nmd_steps-1,gauge);
-            
-            // Merge adjacent fermion endpoint kicks
-            const double kick=
-              (step==(settings.nmd_steps-1))?h/6:h/3;
-            evolve_momenta_with_quark_force(H,conf,pf,theory,settings,poles,kick,diagnostics);
-          }
+	const auto occupied=occupied_levels(theory,settings);
+	hessian_free_level(H,conf,pf,theory,settings,poles,diagnostics,occupied,0,settings.traj_length/settings.nmd_steps,true,true);
         
         unitarize_eo_conf_maximal_trace_projecting(conf);
       }

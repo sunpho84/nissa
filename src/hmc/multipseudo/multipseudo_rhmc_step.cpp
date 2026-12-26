@@ -103,6 +103,7 @@ namespace nissa
         integration_settings.hessian_free=check.hessian_free;
         if(check.substeps>0)
           integration_settings.ngauge_substeps=check.substeps;
+        integration_settings.nested_steps=check.nested_steps;
       }
     
     const int each=settings.diagnostics_force_each;

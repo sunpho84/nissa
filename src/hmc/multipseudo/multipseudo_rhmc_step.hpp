@@ -40,8 +40,11 @@ namespace nissa
     /// Outer integration steps per trajectory
     int nmd_steps{def_nmd_steps};
     
-    /// Gauge substeps per outer half-step
+    /// Gauge substeps per half-step of the innermost fermion level
     int ngauge_substeps{def_ngauge_substeps};
+    
+    /// Steps per half-step of the parent, for the fermion levels after the outermost one
+    std::vector<int> nested_steps;
     
     /// Acceptance controller and partial block state
     StepTuning step_tuning{};
@@ -66,6 +69,12 @@ namespace nissa
     
     /// Solve the staggered force systems in single precision with double-precision verification and cleanup
     bool single_precision_force{def_single_precision_force};
+    
+    /// Number of fermion integration levels
+    int nlevels() const
+    {
+      return 1+nested_steps.size();
+    }
     
     /// Pseudofermion counts for the sea flavours
     std::vector<int> npseudo_fs=
@@ -145,7 +154,15 @@ namespace nissa
 	  if(full or reversibility_report_path!=def_reversibility_report_path) os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
 	  if(full or preserve_reversibility_check!=def_preserve_reversibility_check) os<<" PreserveReversibilityCheck\t=\t"<<preserve_reversibility_check<<"\n";
 	  if(full or single_precision_force!=def_single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
-	  if(full or nmd_steps!=def_nmd_steps) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
+	  if(not nested_steps.empty())
+	    {
+	      os<<" NSteps\t\t=\t{"<<nmd_steps;
+	      for(const int steps : nested_steps)
+		os<<","<<steps;
+	      os<<"}\n";
+	    }
+	  else
+	    if(full or nmd_steps!=def_nmd_steps) os<<" NSteps\t\t=\t"<<nmd_steps<<"\n";
 	  if(full or ngauge_substeps!=def_ngauge_substeps) os<<" NSubSteps\t=\t"<<ngauge_substeps<<"\n";
 	  if(full or npseudo_fs.size()!=def_npseudo_fs_size)
 	    {
@@ -178,6 +195,7 @@ namespace nissa
         preserve_reversibility_check!=def_preserve_reversibility_check or
         single_precision_force!=def_single_precision_force or
         nmd_steps!=def_nmd_steps or
+        not nested_steps.empty() or
         ngauge_substeps!=def_ngauge_substeps or
         npseudo_fs.size()!=def_npseudo_fs_size;
     }
