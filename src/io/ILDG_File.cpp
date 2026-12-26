@@ -108,6 +108,8 @@ namespace nissa
     if(file==nullptr)
       CRASH("while opening file %s, error: %s",path_str,strerror(errno));
     
+    MPI_Barrier(MPI_COMM_WORLD);
+    
     return file;
   }
   
@@ -118,7 +120,7 @@ namespace nissa
   
   ILDG_File ILDG_File_open_for_write(const std::string &path)
   {
-    return ILDG_File_open(path.c_str(),"w");
+    return ILDG_File_open(path,"w");
   }
   
   //close an open file

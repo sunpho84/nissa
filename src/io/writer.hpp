@@ -9,6 +9,7 @@
 
 #include <geometry/geometry_mix.hpp>
 #include <io/ILDG_File.hpp>
+#include <routines/ios.hpp>
 #include <new_types/su3_op.hpp>
 #include <base/field.hpp>
 
@@ -82,8 +83,11 @@ namespace nissa
     const double startTime=
       take_time();
     
-    //Open the file
-    ILDG_File file=ILDG_File_open_for_write(path);
+    // Write to a temporary file, moved over the destination only once complete, so that an
+    // interrupted writing leaves the previous configuration intact
+    const std::string tempPath=
+      path+".tmp";
+    ILDG_File file=ILDG_File_open_for_write(tempPath);
     
     //write the ildg-format field
     char ildgFormatMessage[1024];
@@ -120,8 +124,10 @@ namespace nissa
 	  quad_su3_ildg_to_nissa_reord(conf[ivol],conf[ivol]);
 	});
     
-    VERBOSITY_LV2_MASTER_PRINTF("Time elapsed in writing gauge file '%s': %f s\n",path.c_str(),take_time()-startTime);
+    // Closing synchronizes all ranks, so the file is complete when moved
     ILDG_File_close(file);
+    mv(path,tempPath);
+    VERBOSITY_LV2_MASTER_PRINTF("Time elapsed in writing gauge file '%s': %f s\n",path.c_str(),take_time()-startTime);
   }
   
   inline void paste_eo_parts_and_write_ildg_gauge_conf(const std::string& path,
