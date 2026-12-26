@@ -6,6 +6,7 @@
 #endif
 
 #include <array>
+#include <cstdint>
 
 #include "new_types/su3.hpp"
 
@@ -46,6 +47,10 @@ namespace nissa
   inline double cgm_inv_over_time{};
   inline double cg_inv_over_time{};
   inline int ncg_inv{};
+  
+  /// Iterations of the CG and multishift CG templates, by field precision
+  template <typename Fund>
+  inline int64_t solverIterations{};
   
   /// Timings for the three stages of the mixed precision force solve
   struct MixedForceTiming
