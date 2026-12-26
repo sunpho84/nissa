@@ -141,6 +141,7 @@ namespace nissa
 		    lambda/sourceNorm2,residue);
     
     VERBOSITY_LV1_MASTER_PRINTF(" Total cg iterations: %d\n",final_iter);
+    solverIterations<typename T::Fund>+=final_iter;
     
     //check if not converged
     if(final_iter==niter)

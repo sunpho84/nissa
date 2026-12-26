@@ -4,7 +4,9 @@
 #include <stdio.h>
 #include <string>
 #include <string.h>
+#include <iomanip>
 #include <sstream>
+#include <vector>
 
 #include "base/debug.hpp"
 #include "routines/ios.hpp"
@@ -144,6 +146,9 @@ namespace nissa
     
     double charge;
     
+    /// Increasing masses splitting the determinant into Hasenbusch factors, see fermion_factors
+    std::vector<double> hasenbusch_masses;
+    
     /// Integrator timescale of each determinant factor, from the lightest, zero being the outermost
     std::vector<int> timescales;
     
@@ -219,8 +224,23 @@ namespace nissa
       if(full or im_pot!=def_im_pot()) os<<" ImPotCh\t=\t"<<im_pot<<"\n";
       if(full or charge!=def_charge()) os<<" ElecCharge\t=\t"<<charge<<"\n";
       
+      // Lists are printed with full precision, since the shifts follow from the masses
+      const auto printList=
+	[&os](const char* tag,
+	      const auto& list)
+	{
+	  os<<" "<<tag<<"\t=\t{";
+	  for(size_t i=0;i<list.size();i++)
+	    os<<(i?",":"")<<std::setprecision(17)<<list[i];
+	  os<<"}\n";
+	};
+      
+      if(full or not hasenbusch_masses.empty())
+	printList("HasenbuschMasses",hasenbusch_masses);
+      
       if(full or not timescales.empty())
 	printList("Timescales",timescales);
+      
       return os.str();
     }
     
@@ -236,6 +256,7 @@ namespace nissa
 	re_pot!=def_re_pot() or
 	im_pot!=def_im_pot() or
 	charge!=def_charge() or
+	not hasenbusch_masses.empty() or
 	not timescales.empty();
     }
     

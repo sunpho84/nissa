@@ -11,6 +11,7 @@
 #include "routines/math_routines.hpp"
 
 #include "Omelyan_integrator.hpp"
+#include "fermion_factors.hpp"
 #include "md_reversibility.hpp"
 #include "multipseudo_rhmc_step.hpp"
 #include "set_expansions.hpp"
@@ -22,10 +23,15 @@ namespace nissa
 				    std::vector<rat_approx_t>& poles,
 				    const double sign)
   {
-    for(int flavour=0;flavour<theory.nflavs();flavour++)
-      if(theory.quarks[flavour].discretiz==ferm_discretiz::ROOT_STAG)
-	for(int i=0;i<nappr_per_quark;i++)
-	  poles[flavour*nappr_per_quark+i].shift_all_poles(sign*sqr(theory.quarks[flavour].mass));
+    // Approximations are written in A=D^dagger*D+m^2, the staggered solvers act on D^dagger*D
+    const auto factors=fermion_factors(theory);
+    for(size_t ifactor=0;ifactor<factors.size();ifactor++)
+      {
+	const quark_content_t& q=theory.quarks[factors[ifactor].flavour];
+	if(q.discretiz==ferm_discretiz::ROOT_STAG)
+	  for(int i=0;i<nappr_per_quark;i++)
+	    poles[ifactor*nappr_per_quark+i].shift_all_poles(sign*sqr(q.mass));
+      }
   }
   
   namespace
@@ -121,6 +127,9 @@ namespace nissa
         diagnostics.gauge.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"gauge",nlinks);
         diagnostics.fermion.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"fermion",nlinks);
         diagnostics.reportPairs(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps);
+        const auto factors=fermion_factors(theory);
+        for(size_t ifactor=0;ifactor<diagnostics.factors.size();ifactor++)
+          diagnostics.factors[ifactor].report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,ifactor,factors[ifactor],nlinks);
         close_file(report);
       }
     

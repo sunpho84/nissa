@@ -67,6 +67,11 @@ void write_conf(const std::string& path,
     convert_rat_approx(appr_data,appr_data_length,rat_appr);
     ILDG_bin_message_append_to_last(&mess,"RAT_approx",appr_data,appr_data_length);
     nissa_free(appr_data);
+    
+    // Shifted functions of Hasenbusch factors, in a separate record keeping RAT_approx readable
+    const std::string shifts=rat_approx_shifts_str(rat_appr);
+    if(not shifts.empty())
+      ILDG_string_message_append_to_last(&mess,"RAT_approx_shifts",shifts.c_str());
   }
   
   //#ifndef REPRODUCIBLE_RUN
@@ -115,9 +120,13 @@ void read_conf(EoField<quad_su3>& conf,
   //read the conf
   read_ildg_gauge_conf_and_split_into_eo_parts(conf,path,&mess);
   
-  //scan messages
+  //scan messages, applying the shifts of the rational approximations after reading them
+  std::string ratApproxShifts;
   for(ILDG_message *cur_mess=&mess;cur_mess->is_last==false;cur_mess=cur_mess->next)
     {
+      if(strcasecmp(cur_mess->name,"RAT_approx_shifts")==0)
+	ratApproxShifts=cur_mess->data;
+      
       if(strcasecmp(cur_mess->name,"MD_traj")==0) sscanf(cur_mess->data,"%d",&itraj);
       if(scalar_rng_inited==0 and strcasecmp(cur_mess->name,"RND_gen_status")==0) rnd_gen_mess=cur_mess->data;
       if(drv->sea_theory().topotential_pars.flag==2 and strcasecmp(cur_mess->name,"TopoGrid")==0)
@@ -137,6 +146,9 @@ void read_conf(EoField<quad_su3>& conf,
 	  rat_appr=convert_rat_approx(cur_mess->data,cur_mess->data_length);
 	}
     }
+  
+  if(not ratApproxShifts.empty())
+    set_rat_approx_shifts(rat_appr,ratApproxShifts);
   
   //load metapotential if needed and possible
   if(drv->sea_theory().topotential_pars.flag==2)

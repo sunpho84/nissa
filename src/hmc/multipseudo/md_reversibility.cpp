@@ -34,6 +34,14 @@ namespace nissa
     ILDG_File_write_text_record(file,"reversibility-nsteps",std::to_string(settings.nmd_steps).c_str());
     std::ostringstream integration;
     integration<<settings.ngauge_substeps<<" "<<settings.hessian_free;
+    
+    // Nested levels are appended, so that older checkpoints remain readable
+    if(not settings.nested_steps.empty())
+      {
+	integration<<" "<<settings.nested_steps.size();
+	for(const int steps : settings.nested_steps)
+	  integration<<" "<<steps;
+      }
     ILDG_File_write_text_record(file,"reversibility-integrator",integration.str().c_str());
     ILDG_File_close(file);
   }
@@ -67,6 +75,15 @@ namespace nissa
       {
         std::istringstream data(ILDG_File_read_record(file,header));
         data>>state.substeps>>state.hessian_free;
+	
+	size_t nNested;
+	if(data>>nNested)
+	  {
+	    state.nested_steps.resize(nNested);
+	    for(int& steps : state.nested_steps)
+	      if(not(data>>steps))
+		CRASH("Reading the nested steps of the reversibility checkpoint");
+	  }
       }
     ILDG_File_close(file);
   }

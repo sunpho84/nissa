@@ -3,6 +3,7 @@
 #endif
 
 #include "hmc/hmc.hpp"
+#include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
 #include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
@@ -16,12 +17,14 @@ namespace nissa
   std::vector<std::vector<pseudofermion_t>> allocate_pseudofermions(const theory_pars_t& theory,
 								  const std::vector<int>& counts)
   {
-    std::vector<std::vector<pseudofermion_t>> pf(theory.nflavs());
-    for(int flavour=0;flavour<theory.nflavs();flavour++)
+    const auto factors=fermion_factors(theory);
+    std::vector<std::vector<pseudofermion_t>> pf(factors.size());
+    for(size_t i=0;i<factors.size();i++)
       {
-        pf[flavour].reserve(counts[flavour]);
-        for(int i=0;i<counts[flavour];i++)
-          pf[flavour].emplace_back(theory.quarks[flavour].discretiz);
+	const int flavour=factors[i].flavour;
+        pf[i].reserve(counts[flavour]);
+        for(int j=0;j<counts[flavour];j++)
+          pf[i].emplace_back(theory.quarks[flavour].discretiz);
       }
     
     return pf;
@@ -127,17 +130,18 @@ namespace nissa
   {
     //create pseudo-fermions and store action
     double pf_action=0;
-    for(int iflav=0;iflav<theory_pars.nflavs();iflav++)
+    const auto factors=fermion_factors(theory_pars);
+    for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
-	//get quark
+	const int iflav=factors[ifactor].flavour;
 	const quark_content_t &q=theory_pars.quarks[iflav];
 	
-	//loop over pseudofermions
-	for(int ipf=0;ipf<simul_pars.npseudo_fs[iflav];ipf++)
+	for(size_t ipf=0;ipf<pf[ifactor].size();ipf++)
 	  {
-	    VERBOSITY_LV1_MASTER_PRINTF("Generating pseudofermion %d/%d for flavour %d/%d\n",ipf+1,simul_pars.npseudo_fs[iflav],iflav+1,theory_pars.nflavs());
+	    VERBOSITY_LV1_MASTER_PRINTF("Generating pseudofermion %zu/%zu for factor %zu/%zu of flavour %d/%d\n",
+					ipf+1,pf[ifactor].size(),ifactor+1,factors.size(),iflav+1,theory_pars.nflavs());
 	    const double pf_action_flav=
-	      generate_pseudo_fermion(pf[iflav][ipf],conf,theory_pars.backfield[iflav],rat_appr[nappr_per_quark*iflav+RAT_APPR_PF_GEN],simul_pars.pf_action_residue,q);
+	      generate_pseudo_fermion(pf[ifactor][ipf],conf,theory_pars.backfield[iflav],rat_appr[nappr_per_quark*ifactor+RAT_APPR_PF_GEN],simul_pars.pf_action_residue,q);
 	    pf_action+=pf_action_flav;
 	  }
       }

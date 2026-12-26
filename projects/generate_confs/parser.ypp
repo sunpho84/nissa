@@ -348,6 +348,7 @@
 %token TK_TUNE_STEPS_MAXFACTOR
 %token TK_NSUBSTEPS
 %token TK_NPSEUDO_FERMS
+%token TK_HASENBUSCH_MASSES
 %token TK_TIMESCALES
 %token TK_NHB_HITS
 %token TK_NHB_SWEEPS
@@ -629,6 +630,7 @@ quark: TK_QUARK '=' text
      | quark TK_RE_POT_CH '=' double_numb {$$->re_pot=$4;}
      | quark TK_IM_POT_CH '=' double_numb {$$->im_pot=$4;}
      | quark TK_ELEC_CHARGE '=' double_numb {$$->charge=$4;}
+     | quark TK_HASENBUSCH_MASSES '=' double_list {$$->hasenbusch_masses=(*$4);delete $4;}
      | quark TK_TIMESCALES '=' int_list {$$->timescales=(*$4);delete $4;}
 ;
 
@@ -807,7 +809,8 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_DIAGNOSTICS_FORCE_PATH '=' text {driver->hmc_evol_pars.diagnostics_force_path=*$4;delete $4;}
                   | global_evolve_pars TK_INTEGRATOR '=' TK_HESSIAN_FREE {driver->hmc_evol_pars.hessian_free=true;}
                   | global_evolve_pars TK_INTEGRATOR '=' TK_OMELYAN {driver->hmc_evol_pars.hessian_free=false;}
-                  | global_evolve_pars TK_NSTEPS '=' int_numb {driver->hmc_evol_pars.nmd_steps=$4;}
+                  | global_evolve_pars TK_NSTEPS '=' int_numb {driver->hmc_evol_pars.nmd_steps=$4;driver->hmc_evol_pars.nested_steps.clear();}
+                  | global_evolve_pars TK_NSTEPS '=' int_list {driver->hmc_evol_pars.nmd_steps=$4->front();driver->hmc_evol_pars.nested_steps.assign($4->begin()+1,$4->end());delete $4;}
                   | global_evolve_pars TK_NSUBSTEPS '=' int_numb {driver->hmc_evol_pars.ngauge_substeps=$4;}
                   | global_evolve_pars TK_NPSEUDO_FERMS '=' int_list {driver->hmc_evol_pars.npseudo_fs=(*$4);delete $4;}
 ;

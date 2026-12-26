@@ -21,6 +21,9 @@ namespace nissa
 
     /// Forward choice of integration scheme
     bool hessian_free{false};
+    
+    /// Forward steps of the nested fermion levels, empty for one level or an older checkpoint
+    std::vector<int> nested_steps;
   };
   
   /// Store the original configuration, pseudofermions, forward endpoint and final momenta

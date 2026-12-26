@@ -290,6 +290,7 @@ namespace nissa
       }
     
     VERBOSITY_LV1_MASTER_PRINTF(" Total cgm iterations: %d\n",final_iter);
+    solverIterations<Fund>+=final_iter;
     
     //check if not converged
     if(final_iter==niter_max)

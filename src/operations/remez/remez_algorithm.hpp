@@ -37,6 +37,15 @@ namespace nissa
     //numerator and denominator of the power
     int num,den;
     
+    /// Shift of the numerator of the approximated function
+    double shiftNum{0};
+    
+    /// Shift of the denominator, used only for ratios
+    double shiftDen{0};
+    
+    /// Whether ((x+shiftNum)/(x+shiftDen))^(num/den) is approximated, otherwise (x+shiftNum)^(num/den)
+    bool ratio{false};
+    
     //variables used to calculate the approximation
     std::vector<float_high_prec_t> zero;
     std::vector<float_high_prec_t> xmax;
@@ -172,7 +181,18 @@ namespace nissa
     //calculate function required for the approximation, or its error
     float_high_prec_t func_to_approx(const float_high_prec_t& x) const
     {
-      return float_high_prec_t_pow_int_frac(x,num,den);
+      // Written with binary operators, which both high-precision types provide for doubles
+      float_high_prec_t base=x;
+      if(shiftNum!=0)
+	base=base+shiftNum;
+      if(ratio)
+	{
+	  float_high_prec_t denominator=x;
+	  denominator=denominator+shiftDen;
+	  base=base/denominator;
+	}
+      
+      return float_high_prec_t_pow_int_frac(base,num,den);
     }
     
     float_high_prec_t get_abs_err(const float_high_prec_t& x) const

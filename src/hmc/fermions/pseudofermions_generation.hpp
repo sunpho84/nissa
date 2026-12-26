@@ -5,7 +5,7 @@
 
 namespace nissa
 {
-  /// Allocate the requested pseudofermion fields for each flavour
+  /// Allocate the pseudofermion fields of each determinant factor, the counts being given per flavour
   std::vector<std::vector<pseudofermion_t>> allocate_pseudofermions(const theory_pars_t& theory,
 								  const std::vector<int>& counts);
 

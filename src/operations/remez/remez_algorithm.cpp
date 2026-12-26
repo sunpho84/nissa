@@ -423,6 +423,9 @@ namespace nissa
     
     //create the approx
     rat_approx_finder_t finder;
+    finder.shiftNum=appr.shiftNum;
+    finder.shiftDen=appr.shiftDen;
+    finder.ratio=appr.ratio;
     const double ans=finder.generate_approx(weights,poles,cons,minimum,maximum,appr.degree(),num,den,minerr,tollerance);
     
     //copy
@@ -446,22 +449,28 @@ namespace nissa
 				 const char *name)
   {
     //perform a few checks
-    if(num==den)
+    if(num==den and not appr.ratio)
       CRASH("cannot work if the numerator has the same power of the denominator!");
     
-    if(num==-den)
+    if(num==-den or num==den)
       {
-	VERBOSITY_LV2_MASTER_PRINTF("Creating trivial approx for x^%d/%d\n",num,den);
-	strncpy(appr.name,name,19);
-	appr.resize(1);
 	appr.num=num;
 	appr.den=den;
+	VERBOSITY_LV2_MASTER_PRINTF("Creating exact expansion of %s\n",appr.functionStr().c_str());
+	strncpy(appr.name,name,19);
+	appr.resize(1);
 	appr.maxerr=maxerr;
 	appr.minimum=minimum;
 	appr.maximum=maximum;
-	appr.cons=0;
-	appr.poles[0]=0;
-	appr.weights[0]=1;
+	
+	// 1/(x+a) is a single pole, while (x+b)/(x+a)=1+(b-a)/(x+a) adds a constant
+	const double pole=
+	  (num==den)?appr.shiftDen:appr.shiftNum;
+	const double other=
+	  (num==den)?appr.shiftNum:appr.shiftDen;
+	appr.cons=appr.ratio?1:0;
+	appr.poles[0]=pole;
+	appr.weights[0]=appr.ratio?(other-pole):1;
       }
     else
       {
@@ -469,8 +478,10 @@ namespace nissa
 	
 	//set the name of the approximation and deallocate poles
 	if(name!=NULL) snprintf(appr.name,20,"%s",name);
-	VERBOSITY_LV3_MASTER_PRINTF("Generating approximation of x^(%d/%d) with max error %lg over the interval [%lg,%lg]\n",
-				    num,den,maxerr,minimum,maximum);
+	appr.num=num;
+	appr.den=den;
+	VERBOSITY_LV3_MASTER_PRINTF("Generating approximation of %s with max error %lg over the interval [%lg,%lg]\n",
+				    appr.functionStr().c_str(),maxerr,minimum,maximum);
 	
 	//increase iteratively until it converges
 	int degree=1;

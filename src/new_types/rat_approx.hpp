@@ -34,6 +34,39 @@ namespace nissa
     
     std::vector<double> weights;
     
+    /// Shift of the numerator: the approximated function is (x+shiftNum)^(num/den), or the ratio below
+    double shiftNum{0};
+    
+    /// Shift of the denominator, used only when ratio holds
+    double shiftDen{0};
+    
+    /// Whether the approximated function is ((x+shiftNum)/(x+shiftDen))^(num/den)
+    bool ratio{false};
+    
+    /// Whether the approximated function is the plain power x^(num/den), which can be rescaled
+    bool isPlainPower() const
+    {
+      return shiftNum==0 and not ratio;
+    }
+    
+    /// Describe the approximated function
+    std::string functionStr() const
+    {
+      std::ostringstream out;
+      
+      out.precision(16);
+      if(ratio)
+	out<<"((x+"<<shiftNum<<")/(x+"<<shiftDen<<"))";
+      else
+	if(shiftNum!=0)
+	  out<<"(x+"<<shiftNum<<")";
+	else
+	  out<<"x";
+      out<<"^("<<num<<"/"<<den<<")";
+      
+      return out.str();
+    }
+    
     rat_approx_t()
     {
       name[0]='\0';
@@ -57,7 +90,7 @@ namespace nissa
       std::ostringstream out;
       
       out.precision(16);
-      out<<"Rational approximation \""<<name<<"\" of x^("<<num<<"/"<<den<<"):\n";
+      out<<"Rational approximation \""<<name<<"\" of "<<functionStr()<<":\n";
       out<<"  valid in the interval: "<<minimum<<" "<<maximum<<" with a maximal relative error of: "<<maxerr<<"\n";
       out<<"  const: "<<cons<<"\n";
       out<<"  degree: "<<degree()<<"\n";
@@ -169,6 +202,40 @@ namespace nissa
       }
     
     return out;
+  }
+  
+  /// List the shifts of the approximations, empty if all are plain powers
+  inline std::string rat_approx_shifts_str(const std::vector<rat_approx_t>& appr)
+  {
+    std::ostringstream out;
+    out.precision(17);
+    
+    bool any=false;
+    for(const rat_approx_t& a : appr)
+      any|=not a.isPlainPower();
+    
+    if(any)
+      {
+	out<<appr.size();
+	for(const rat_approx_t& a : appr)
+	  out<<" "<<a.shiftNum<<" "<<a.shiftDen<<" "<<a.ratio;
+      }
+    
+    return out.str();
+  }
+  
+  /// Set the shifts listed by rat_approx_shifts_str
+  inline void set_rat_approx_shifts(std::vector<rat_approx_t>& appr,
+				    const std::string& str)
+  {
+    std::istringstream in(str);
+    size_t n;
+    if(not(in>>n) or n!=appr.size())
+      CRASH("Shifts are given for %zu rational approximations, %zu are stored",n,appr.size());
+    
+    for(rat_approx_t& a : appr)
+      if(not(in>>a.shiftNum>>a.shiftDen>>a.ratio))
+	CRASH("Reading the shifts of the rational approximations");
   }
   
   //convert an approximation to store it

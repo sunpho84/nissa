@@ -8,6 +8,7 @@
 #include "hmc/gauge/topological_action.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_action.hpp"
+#include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/theory_action.hpp"
 #include "geometry/geometry_eo.hpp"
 #include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
@@ -77,19 +78,21 @@ namespace nissa
     
     const int nfl=quark_content.size();
     const double res=simul_pars.pf_action_residue;
+    const auto factors=fermion_factors(quark_content);
     
     //quark action
     
-    for(int ifl=0;ifl<nfl;ifl++)
+    for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
-	const rat_approx_t& r=rat_appr[nappr_per_quark*ifl+RAT_APPR_QUARK_ACTION];
+	const int ifl=factors[ifactor].flavour;
+	const rat_approx_t& r=rat_appr[nappr_per_quark*ifactor+RAT_APPR_QUARK_ACTION];
 	const quark_content_t& q=quark_content[ifl];
-	pseudofermion_t chi_e(q.discretiz,"chi_e");
 	
-	for(int ipf=0;ipf<simul_pars.npseudo_fs[ifl];ipf++)
+	for(size_t ipf=0;ipf<pf[ifactor].size();ipf++)
 	  {
-	    const pseudofermion_t &p=pf[ifl][ipf];
-	    VERBOSITY_LV1_MASTER_PRINTF("Computing action for flavour %d/%d, pseudofermion %d/%d\n",ifl+1,nfl,ipf+1,simul_pars.npseudo_fs[ifl]);
+	    const pseudofermion_t &p=pf[ifactor][ipf];
+	    VERBOSITY_LV1_MASTER_PRINTF("Computing action for factor %zu/%zu of flavour %d/%d, pseudofermion %zu/%zu\n",
+					ifactor+1,factors.size(),ifl+1,nfl,ipf+1,pf[ifactor].size());
 	    
 	    //compute chi with background field
 	    double flav_action;

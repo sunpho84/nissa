@@ -2,9 +2,13 @@
 # include "config.hpp"
 #endif
 
+#include <optional>
+
+#include "base/bench.hpp"
 #include "hmc/fermions/rootst_eoimpr_quark_force.hpp"
 #include "hmc/fermions/roottm_clov_eoimpr_quark_force.hpp"
 #include "hmc/hmc.hpp"
+#include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/quark_force.hpp"
 #include "hmc/theory_pars.hpp"
 #include "new_types/su3.hpp"
@@ -44,43 +48,87 @@ namespace nissa
 					      const theory_pars_t& tp,
 					      const std::vector<rat_approx_t>& appr,
 					      const double residue,
-					      const bool useSinglePrec)
+					      const bool useSinglePrec,
+					      const int level,
+					      std::vector<FactorForceStatistics>* statistics,
+					      std::map<size_t,EoField<quad_su3>>* contributions)
   {
     //reset forces
     F.reset();
     
-    for(int iflav=0;iflav<tp.nflavs();iflav++)
+    const auto factors=fermion_factors(tp);
+    if(statistics)
+      statistics->resize(factors.size());
+    
+    for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
-	const quark_content_t &q=
-	  tp.quarks[iflav];
+	const FermionFactor& factor=
+	  factors[ifactor];
 	
-	const EoField<quad_u1>& bf=
-	  tp.backfield[iflav];
-	const rat_approx_t& app=
-	  appr[iflav*nappr_per_quark+RAT_APPR_QUARK_FORCE];
+	if(level>=0 and factor.level!=level)
+	  continue;
 	
-	for(size_t ipf=0;ipf<pf[iflav].size();ipf++)
+	// Keep the force accumulated so far, to isolate the contribution of the factor
+	const double snapshotStart=statistics?take_time():0;
+	if(contributions)
+	  contributions->try_emplace(ifactor,"factor_force").first->second=F;
+	
+	const double start=statistics?take_time():0;
+	const int64_t doubleIterations=solverIterations<double>;
+	const int64_t singleIterations=solverIterations<float>;
+	
+	for(size_t ipf=0;ipf<pf[ifactor].size();ipf++)
 	  {
-	    VERBOSITY_LV2_MASTER_PRINTF("Computing quark force for flavour %d/%d, pseudofermion %zu/%zu\n",iflav+1,tp.nflavs(),ipf+1,pf[iflav].size());
+	    const int iflav=factor.flavour;
+	    const quark_content_t &q=
+	      tp.quarks[iflav];
+	    const EoField<quad_u1>& bf=
+	      tp.backfield[iflav];
+	    const rat_approx_t& app=
+	      appr[ifactor*nappr_per_quark+RAT_APPR_QUARK_FORCE];
+	    VERBOSITY_LV2_MASTER_PRINTF("Computing quark force for factor %zu/%zu of flavour %d/%d, pseudofermion %zu/%zu\n",
+					ifactor+1,factors.size(),iflav+1,tp.nflavs(),ipf+1,pf[ifactor].size());
 	    
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[iflav][ipf].field),bf,app,residue,useSinglePrec);
+		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[ifactor][ipf].field),bf,app,residue,useSinglePrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
+		// The even-even clover determinant enters once per flavour
 		summ_the_roottm_clov_eoimpr_quark_force(F,
 							conf,
-							std::get<pseudofermion_t::Wilson>(pf[iflav][ipf].field),
+							std::get<pseudofermion_t::Wilson>(pf[ifactor][ipf].field),
 							bf,
 							app,
 							q,
 							residue,
-							ipf==0,
+							factor.carriesCloverDeterminant and ipf==0,
 							useSinglePrec);
 		break;
 	      default:
 		CRASH("unknown discretization");
+	      }
+	  }
+	
+	if(statistics)
+	  {
+	    FactorForceStatistics& factorStatistics=
+	      (*statistics)[ifactor];
+	    factorStatistics.evaluations++;
+	    factorStatistics.seconds+=take_time()-start;
+	    factorStatistics.doubleIterations+=solverIterations<double>-doubleIterations;
+	    factorStatistics.singleIterations+=solverIterations<float>-singleIterations;
+	    
+	    if(contributions)
+	      {
+		// Subtract the force preceding the factor
+		const double differenceStart=take_time();
+		EoField<quad_su3>& contribution=
+		  contributions->at(ifactor);
+		contribution-=F;
+		contribution*=-1.0;
+		factorStatistics.force.diagnosticTime+=take_time()-differenceStart+start-snapshotStart;
 	      }
 	  }
       }
@@ -93,21 +141,58 @@ namespace nissa
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
 			   const double residue,
-			   const bool useSinglePrec)
+			   const bool useSinglePrec,
+			   const int level,
+			   std::vector<FactorForceStatistics>* statistics,
+			   const bool sampleNorms)
   {
     const int nlevls=physics.fsmear_pars.nlevels();
     
+    // Factors entering this force: one alone has the whole force, measured without its contribution
+    std::vector<size_t> active;
+    const auto factors=fermion_factors(physics);
+    for(size_t ifactor=0;ifactor<factors.size();ifactor++)
+      if(level<0 or factors[ifactor].level==level)
+	active.push_back(ifactor);
+    
+    // Unprojected contributions of the factors, kept only to sample their norms
+    std::map<size_t,EoField<quad_su3>> contributions;
+    auto* sampled=
+      (statistics and sampleNorms and active.size()>1)?&contributions:nullptr;
+    
     //first of all we take care of the trivial case
+    std::optional<FsmearStack> stack;
     if(nlevls==0)
-      compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue,useSinglePrec);
+      compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
     else
       {
-        FsmearStack stack(physics.fsmear_pars,conf);
-        compute_quark_force_no_stout_remapping(F,stack.final_conf(),pf,physics,appr,residue,useSinglePrec);
-        stack.remap(F);
+        stack.emplace(physics.fsmear_pars,conf);
+        compute_quark_force_no_stout_remapping(F,stack->final_conf(),pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
+        stack->remap(F);
       }
     
     compute_quark_force_finish_computation(F,conf);
+    
+    // Project each contribution as the total force, which is left untouched
+    for(auto& [ifactor,contribution] : contributions)
+      {
+        const double start=take_time();
+        if(stack)
+          stack->remap(contribution);
+        compute_quark_force_finish_computation(contribution,conf);
+        
+        const double norm2=
+          contribution.norm2();
+        (*statistics)[ifactor].force.add(norm2,0,take_time()-start);
+      }
+    
+    if(statistics and sampleNorms and active.size()==1)
+      {
+        const double start=take_time();
+        const double norm2=
+          F.norm2();
+        (*statistics)[active.front()].force.add(norm2,0,take_time()-start);
+      }
     
     //print the intensity of the force
     // if(VERBOSITY_LV2)

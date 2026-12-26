@@ -3,8 +3,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <vector>
 
 #include "base/debug.hpp"
+#include "hmc/multipseudo/fermion_factors.hpp"
 #include "routines/ios.hpp"
 
 namespace nissa
