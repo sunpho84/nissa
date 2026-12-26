@@ -640,11 +640,12 @@ bool check_if_continue()
       return false;
     }
   
-  //check if to stop because stop or restart present
-  bool restart_present=fileExists("restart");
+  // A restart file closes this job and is removed, so that the next job of an array starts normally
+  const bool restart_present=fileExists("restart");
   if(restart_present)
     {
-      VERBOSITY_LV1_MASTER_PRINTF("'Restart' file present, closing\n");
+      MASTER_PRINTF("'Restart' file present, removing it and closing\n");
+      removeFile("restart");
       return false;
     }
   
