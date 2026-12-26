@@ -272,6 +272,36 @@ namespace nissa
   
   ////////////////////////////////////// MACRO OMELYAN ////////////////////////////////////////////////
   
+  /// Steps per trajectory or per half-step of the parent, for a fermion level
+  int level_steps(const hmc_evol_pars_t& settings,
+		  const int level)
+  {
+    const int steps=
+      (level==0)?settings.nmd_steps:settings.nested_steps[level-1];
+    
+    if(steps<=0)
+      CRASH("Fermion level %d needs a positive number of steps, received %d",level,steps);
+    
+    return steps;
+  }
+  
+  /// Check that each determinant factor sits on an existing level, and mark the levels having one
+  std::vector<bool> occupied_levels(const theory_pars_t& theory,
+				    const hmc_evol_pars_t& settings)
+  {
+    std::vector<bool> occupied(settings.nlevels(),false);
+    for(const FermionFactor& factor : fermion_factors(theory))
+      {
+	if(factor.level<0 or factor.level>=settings.nlevels())
+	  CRASH("Determinant factor of flavour %d is on timescale %d, but NSteps lists %d fermion levels",
+		factor.flavour,factor.level,settings.nlevels());
+	
+	occupied[factor.level]=true;
+      }
+    
+    return occupied;
+  }
+  
   void Omelyan_integrator(EoField<quad_su3>& H,
 			  EoField<quad_su3>& conf,
 			  std::vector<std::vector<pseudofermion_t>>& pf,

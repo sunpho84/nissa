@@ -144,6 +144,9 @@ namespace nissa
     
     double charge;
     
+    /// Integrator timescale of each determinant factor, from the lightest, zero being the outermost
+    std::vector<int> timescales;
+    
     std::string def_name() const
     {
       return "quark";
@@ -216,6 +219,8 @@ namespace nissa
       if(full or im_pot!=def_im_pot()) os<<" ImPotCh\t=\t"<<im_pot<<"\n";
       if(full or charge!=def_charge()) os<<" ElecCharge\t=\t"<<charge<<"\n";
       
+      if(full or not timescales.empty())
+	printList("Timescales",timescales);
       return os.str();
     }
     
@@ -230,7 +235,8 @@ namespace nissa
 	cSW!=def_cSW() or
 	re_pot!=def_re_pot() or
 	im_pot!=def_im_pot() or
-	charge!=def_charge();
+	charge!=def_charge() or
+	not timescales.empty();
     }
     
     quark_content_t() :

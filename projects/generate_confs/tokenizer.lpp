@@ -349,6 +349,7 @@ Omelyan return TK_OMELYAN;
 NSteps DEBUG_PRINTF("Found NSteps\n");return TK_NSTEPS;
 NSubsteps DEBUG_PRINTF("Found NSubsteps\n");return TK_NSUBSTEPS;
 NPseudoFerms DEBUG_PRINTF("Found NPseudoFerms\n");return TK_NPSEUDO_FERMS;
+Timescales DEBUG_PRINTF("Found Timescales\n");return TK_TIMESCALES;
 NHBHits DEBUG_PRINTF("Found NHBHits\n");return TK_NHB_HITS;
 NHBSweeps DEBUG_PRINTF("Found NHBSweeps\n");return TK_NHB_SWEEPS;
 NOVHits DEBUG_PRINTF("Found NOVHits\n");return TK_NOV_HITS;

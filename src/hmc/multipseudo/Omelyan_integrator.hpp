@@ -27,6 +27,9 @@ namespace nissa
                                                  ForceDiagnostics* diagnostics);
 
   /// Evolve an RHMC trajectory with the nested Omelyan integrator
+  ///
+  /// Each fermion level kicks with the determinant factors on its timescale, and integrates its
+  /// half-steps with the next level; the innermost one uses NSubSteps of pure gauge evolution
   void Omelyan_integrator(EoField<quad_su3>& H,
 			  EoField<quad_su3>& conf,
 			  std::vector<std::vector<pseudofermion_t>>& pf,
@@ -34,17 +37,20 @@ namespace nissa
 			  hmc_evol_pars_t& simul_pars,
 			  std::vector<rat_approx_t>& rat_appr,
 			  ForceDiagnostics* diagnostics=nullptr);
-  /// Evolve kinetic plus gauge action over one outer half-step using fourth-order substeps
+  /// Evolve kinetic plus gauge action over half a step parentH of the innermost fermion level, using fourth-order substeps
   /// Only the first call applies an initial kick; every nonfinal call includes the next initial kick
   void hessian_free_gauge_evolver(EoField<quad_su3>& H,
                                   EoField<quad_su3>& conf,
                                   const theory_pars_t& theory,
                                   const hmc_evol_pars_t& settings,
+                                  const double parentH,
                                   const bool first,
                                   const bool last,
                                   ForceStatistics* statistics);
 
   /// Nested fourth-order displaced-force integration at the fermion and gauge timescales
+  ///
+  /// The fermion levels are nested as in Omelyan_integrator
   void hessian_free_integrator(EoField<quad_su3>& H,
                                EoField<quad_su3>& conf,
                                std::vector<std::vector<pseudofermion_t>>& pf,
