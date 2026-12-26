@@ -84,9 +84,17 @@ namespace nissa
   
   void releaseConf();
   
-  /// Try to remove a file
+  /// Whether an operation involves all the ranks or only the calling one
+  enum class Collectiveness{COLLECTIVE,LOCAL};
+  
+  /// Try to remove a file from the master rank
+  ///
+  /// A collective call broadcasts the return code, so all the ranks must call it; a local one
+  /// skips the broadcast, so that a single rank can call it, as the crash cleanup does, and
+  /// returns the code on the master rank and zero on the others
   inline int tryRemove(const std::string& path,
-		       const std::string& descr)
+		       const std::string& descr,
+		       const Collectiveness collectiveness=Collectiveness::COLLECTIVE)
   {
     int rc{};
     
@@ -100,7 +108,10 @@ namespace nissa
 	  fprintf(stderr,"Impossible to remove %s file %s, returned %d instead of 0\n",descr.c_str(),path.c_str(),rc);
       }
     
-    return broadcast(rc);
+    if(collectiveness==Collectiveness::COLLECTIVE)
+      rc=broadcast(rc);
+    
+    return rc;
   }
   
   /// Removes the ntrials file
@@ -109,8 +120,8 @@ namespace nissa
     tryRemove(nTrialsPath(),"number of trials per conf");
   }
   
-  /// Removes the runfile
-  void removeRunning();
+  /// Stop the refresh of the running file and remove it, with the given collectiveness of tryRemove
+  void removeRunning(const Collectiveness collectiveness=Collectiveness::COLLECTIVE);
   
   /// Cleanup the conf
   void finalizeConf(const HitLooper& hitLooper);

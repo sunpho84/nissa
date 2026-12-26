@@ -211,11 +211,18 @@ namespace nissa
     return not error;
   }
   
-  /// Stop the worker before removing its running file, including crash cleanup
-  void removeRunning()
+  void removeRunning(const Collectiveness collectiveness)
   {
+    // The worker must stop before its file is removed
     updateRunning.stop();
-    tryRemove(runningPath(),"running");
+    tryRemove(runningPath(),"running",collectiveness);
+  }
+  
+  /// Crash cleanup, run by the crashing rank alone: a collective would wait forever for ranks
+  /// still busy elsewhere
+  void removeRunningOnCrash()
+  {
+    removeRunning(Collectiveness::LOCAL);
   }
   
   /// Report a background update failure on the MPI thread
@@ -408,7 +415,7 @@ namespace nissa
 		    }
 		  else
 		    {
-		      crashHook=removeRunning;
+		      crashHook=removeRunningOnCrash;
 		      if(is_master_rank() and runningUpdateTime!=0)
                         {
                           runningUpdateFailed=false;
