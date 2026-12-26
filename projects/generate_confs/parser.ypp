@@ -287,7 +287,6 @@
 %token TK_MEAS_TMCLOV_TUNING
 %token TK_NCONFS
 %token TK_FLAVOUR
-%token TK_ANALYSIS_PATH
 %token TK_NSEAHITS
 //ellesettete
 %type <ellesettete_meas> ellesettete_meas
@@ -883,7 +882,6 @@ tmclov_tuning_meas: TK_MEAS_TMCLOV_TUNING {$$=new TmclovTuningMeasPars();}
                   | tmclov_tuning_meas TK_NCONFS '=' int_numb {$$->nConfs=$4;}
                   | tmclov_tuning_meas TK_FLAVOUR '=' int_numb {$$->flavour=$4;}
                   | tmclov_tuning_meas TK_SEED '=' int_numb {$$->seed=$4;}
-                  | tmclov_tuning_meas TK_ANALYSIS_PATH '=' text {$$->analysisPath=(*$4);delete $4;}
                   | tmclov_tuning_meas TK_NSEAHITS '=' int_numb {$$->nSeaHits=$4;}
 ;
 

@@ -12,7 +12,6 @@
 #include "geometry/geometry_mix.hpp"
 #include "hmc/backfield.hpp"
 #include "hmc/tune/tmclov_tuning.hpp"
-#include "hmc/tune/tmclov_tuning_analysis.hpp"
 #include "inverters/twisted_clover/cg_invert_tmclovD_eoprec.hpp"
 #include "linalgs/reduce.hpp"
 #include "new_types/dirac.hpp"
@@ -384,27 +383,31 @@ namespace nissa
     close_file(file);
     
     MASTER_PRINTF("Tuning correlators measured in %lg s, discarded component %lg\n",take_time()-startTime,record.corr.discarded);
+  }
+  
+  void write_tmclov_tuning_record(FILE* file,
+				  const TmclovTuningRecord& record,
+				  const int nhits)
+  {
+    const int T=record.corr.data[0][0].size();
     
-    if(pars.is_last(iconf))
+    const auto& sea=
+      record.corr.sea;
+    master_fprintf(file,"# conf %d kappa %.16lg mass %.16lg cSW %.16lg nhits %d discarded %.3lg sea %+.16le %+.16le %+.16le nseahits %d\n",
+		   record.iconf,record.kappa,record.mass,record.cSW,nhits,record.corr.discarded,sea[0],sea[1],sea[2],record.corr.nSeaHits);
+    master_fprintf(file,"# t");
+    for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
+      master_fprintf(file," %s d%s/dKappa d%s/dMass d%s/dcSW",
+		     tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr]);
+    master_fprintf(file,"\n");
+    
+    for(int t=0;t<T;t++)
       {
-	// Analyse the measurements of this run window, including those of earlier runs
-	std::vector<TmclovTuningRecord> records;
-	
-	if(is_master_rank())
-	  for(TmclovTuningRecord& r : read_tmclov_tuning_data(pars.path))
-	    if(pars.measure_is_due(pars.itheory,r.iconf))
-	      records.push_back(r);
-	
-	// Append to the report, as the step tuning does, and repeat in the log
-	FILE* report=open_file(pars.analysisPath,"a");
-	
-	if(is_master_rank())
-	  for(FILE* out : {report,stdout})
-	    analyze_tmclov_tuning(out,records);
-	
-	close_file(report);
-	
-	MASTER_PRINTF("Tuning analysis appended to %s\n",pars.analysisPath.c_str());
+	master_fprintf(file,"%d",t);
+	for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
+	  for(int ideriv=0;ideriv<nTmclovTuningDerivs;ideriv++)
+	    master_fprintf(file," %+.16le",record.corr.data[icorr][ideriv][t]);
+	master_fprintf(file,"\n");
       }
   }
 }

@@ -137,9 +137,6 @@ namespace nissa
     /// Number of volume noises estimating the derivative of the fermion action, for the dependence of the sea
     int nSeaHits;
     
-    /// Path of the analysis report
-    std::string analysisPath;
-    
     /// Default number of gauge configurations, enough for the jackknife error to be reliable
     int def_nConfs() const
     {
@@ -182,12 +179,6 @@ namespace nissa
       return "tmclov_tuning";
     }
     
-    /// Default path of the analysis report
-    std::string def_analysisPath() const
-    {
-      return "tmclov_tuning_analysis";
-    }
-    
     /// Whether the measurement is due: every Each trajectories from After, NConfs times
     int measure_is_due(const int extItheory,
 		       const int iconf) const
@@ -198,12 +189,6 @@ namespace nissa
 	iconf>=after and
 	(iconf-after)%each==0 and
 	(iconf-after)/each<nConfs;
-    }
-    
-    /// Whether the gauge configuration is the last one measured, after which the analysis runs
-    bool is_last(const int iconf) const
-    {
-      return (iconf-after)/each==nConfs-1;
     }
     
     /// Print the parameters
@@ -230,7 +215,6 @@ namespace nissa
       if(flavour!=def_flavour() or full) os<<" Flavour\t=\t"<<flavour<<"\n";
       if(seed!=def_seed() or full) os<<" Seed\t\t=\t"<<seed<<"\n";
       if(nSeaHits!=def_nSeaHits() or full) os<<" NSeaHits\t=\t"<<nSeaHits<<"\n";
-      if(analysisPath!=def_analysisPath() or full) os<<" AnalysisPath\t=\t\""<<analysisPath<<"\"\n";
       
       return os.str();
     }
@@ -249,8 +233,7 @@ namespace nissa
 	nConfs!=def_nConfs() or
 	flavour!=def_flavour() or
 	seed!=def_seed() or
-	nSeaHits!=def_nSeaHits() or
-	analysisPath!=def_analysisPath();
+	nSeaHits!=def_nSeaHits();
     }
     
     /// Construct with the defaults
@@ -258,8 +241,7 @@ namespace nissa
       nConfs(def_nConfs()),
       flavour(def_flavour()),
       seed(def_seed()),
-      nSeaHits(def_nSeaHits()),
-      analysisPath(def_analysisPath())
+      nSeaHits(def_nSeaHits())
     {
       path=def_path();
       after=def_tuning_after();
@@ -272,8 +254,33 @@ namespace nissa
     }
   };
   
-  /// Measure the tuning correlators on the smeared gauge configuration, append them to the data
-  /// file and, on the last gauge configuration, analyse the file and write the new guess
+  /// Correlators of one gauge configuration, with the parameters they were measured at
+  struct TmclovTuningRecord
+  {
+    /// Trajectory of the gauge configuration
+    int iconf;
+    
+    /// Hopping parameter
+    double kappa;
+    
+    /// Twisted mass
+    double mass;
+    
+    /// Clover coefficient
+    double cSW;
+    
+    /// Correlators and derivatives
+    TmclovTuningCorrelators corr;
+  };
+  
+  /// Append the correlators of a gauge configuration to an open data file, from the master rank
+  ///
+  /// The data are analysed by projects/generate_confs/tmclov_tuning_plot.py
+  void write_tmclov_tuning_record(FILE* file,
+				  const TmclovTuningRecord& record,
+				  const int nhits);
+  
+  /// Measure the tuning correlators on the smeared gauge configuration and append them to the data file
   void measure_tmclov_tuning(const EoField<quad_su3>& conf,
 			     const theory_pars_t& tp,
 			     const TmclovTuningMeasPars& pars,
