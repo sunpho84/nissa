@@ -81,7 +81,8 @@ namespace nissa
 			       std::vector<rat_approx_t>& poles,
 			       const int itraj,
 			       const bool reversibility_check_in_progress,
-			       const std::string& staged_checkpoint_path)
+			       const std::string& staged_checkpoint_path,
+			       ForceDiagnostics* measured)
   {
     if((reversibility_check_in_progress or not staged_checkpoint_path.empty()) and theory.topotential_pars.flag)
       CRASH("MD reversibility checkpoints require TopoPotential = None");
@@ -131,6 +132,10 @@ namespace nissa
         for(size_t ifactor=0;ifactor<diagnostics.factors.size();ifactor++)
           diagnostics.factors[ifactor].report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,ifactor,factors[ifactor],nlinks);
         close_file(report);
+        
+        // Handed to the caller, for the level balance of the step tuning
+        if(measured)
+          *measured=diagnostics;
       }
     
     double delta_action=0;

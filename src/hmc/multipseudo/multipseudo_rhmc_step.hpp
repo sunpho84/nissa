@@ -369,7 +369,8 @@ namespace nissa
 			       std::vector<rat_approx_t> &rat_appr,
 			       const int itraj,
 			       const bool reversibility_check_in_progress=false,
-			       const std::string& staged_checkpoint_path={});
+			       const std::string& staged_checkpoint_path={},
+			       ForceDiagnostics* measured=nullptr);
 
 }
 

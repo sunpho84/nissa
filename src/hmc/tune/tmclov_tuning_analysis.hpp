@@ -44,14 +44,15 @@ namespace nissa
     ESTIMATOR_M_EFF_S0P5,
     ESTIMATOR_F_PI,
     ESTIMATOR_M_OVER_F,
-    ESTIMATOR_S0P5_RATIO};
+    ESTIMATOR_S0P5_RATIO,
+    ESTIMATOR_OS_TM_SPLITTING};
   
   /// Number of estimators
-  constexpr int nTmclovTuningEstimators=7;
+  constexpr int nTmclovTuningEstimators=8;
   
   /// Names of the estimators, as written in the report
   inline const char* tmclovTuningEstimatorName[nTmclovTuningEstimators]=
-    {"m_PCAC","aM_eff(P5P5)","aM_eff(P5P5same)","aM_eff(S0P5)","af_pi","M_pi/f_pi","S0P5/P5P5same"};
+    {"m_PCAC","aM_eff(P5P5)","aM_eff(P5P5same)","aM_eff(S0P5)","af_pi","M_pi/f_pi","S0P5/P5P5same","a^2(M_OS^2-M_TM^2)"};
   
   /// Estimators at each time from 1 to T/2-1, with their derivatives with respect to kappa, mass and cSW
   ///

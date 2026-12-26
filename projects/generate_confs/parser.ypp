@@ -350,6 +350,7 @@
 %token TK_TUNE_STEPS_DAMPING
 %token TK_TUNE_STEPS_TOLERANCE
 %token TK_TUNE_STEPS_MAXFACTOR
+%token TK_TUNE_STEPS_LEVELS
 %token TK_NSUBSTEPS
 %token TK_NPSEUDO_FERMS
 %token TK_HASENBUSCH_MASSES
@@ -809,6 +810,7 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_TUNE_STEPS_DAMPING '=' double_numb {driver->hmc_evol_pars.step_tuning.damping=$4;}
                   | global_evolve_pars TK_TUNE_STEPS_TOLERANCE '=' double_numb {driver->hmc_evol_pars.step_tuning.tolerance=$4;}
                   | global_evolve_pars TK_TUNE_STEPS_MAXFACTOR '=' double_numb {driver->hmc_evol_pars.step_tuning.maxFactor=$4;}
+                  | global_evolve_pars TK_TUNE_STEPS_LEVELS '=' int_numb {driver->hmc_evol_pars.step_tuning.levels=$4;}
                   | global_evolve_pars TK_DIAGNOSTICS_FORCE_EACH '=' int_numb {driver->hmc_evol_pars.diagnostics_force_each=$4;}
                   | global_evolve_pars TK_DIAGNOSTICS_FORCE_PATH '=' text {driver->hmc_evol_pars.diagnostics_force_path=*$4;delete $4;}
                   | global_evolve_pars TK_INTEGRATOR '=' TK_HESSIAN_FREE {driver->hmc_evol_pars.hessian_free=true;}

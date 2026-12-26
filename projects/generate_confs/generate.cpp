@@ -51,12 +51,9 @@ void write_conf(const std::string& path,
   ILDG_string_message_append_to_last(&mess,"MD_traj",text);
   
   // Effective integration count and unfinished adaptation block
-  const auto& tuning=drv->hmc_evol_pars.step_tuning;
-  std::ostringstream tuning_data;
-  tuning_data<<std::setprecision(17)<<drv->hmc_evol_pars.nmd_steps<<" "
-             <<tuning.samples<<" "<<tuning.probabilitySum<<" "
-             <<tuning.inputSteps;
-  ILDG_string_message_append_to_last(&mess,"StepTuning",tuning_data.str().c_str());
+  const std::string tuning_data=
+    drv->hmc_evol_pars.step_tuning.state(drv->hmc_evol_pars);
+  ILDG_string_message_append_to_last(&mess,"StepTuning",tuning_data.c_str());
   
   //theory and evolution parameters
   ILDG_string_message_append_to_last(&mess,"InputPars",("\n"+drv->get_str()).c_str());
@@ -135,22 +132,11 @@ void read_conf(EoField<quad_su3>& conf,
       
       if(drv->run_mode==driver_t::EVOLUTION_MODE and strcasecmp(cur_mess->name,"StepTuning")==0)
         {
-          auto& tuning=drv->hmc_evol_pars.step_tuning;
-          std::istringstream data(cur_mess->data);
-          int steps=0,samples=0,inputSteps=0;
-          double probabilitySum=0;
-          data>>steps>>samples>>probabilitySum;
-          
-          // Older records lack the input count, and a changed input count is a deliberate restart of the tuning
-          if(data>>inputSteps and inputSteps==tuning.inputSteps)
-            {
-              drv->hmc_evol_pars.nmd_steps=steps;
-              tuning.samples=samples;
-              tuning.probabilitySum=probabilitySum;
-            }
-          else
-            MASTER_PRINTF("Stored NSteps %d not restored: it was tuned from a different input NSteps, using %d\n",
-                          steps,drv->hmc_evol_pars.nmd_steps);
+          // Changed input counts are a deliberate restart of the tuning
+          auto& settings=drv->hmc_evol_pars;
+          if(not settings.step_tuning.restore(settings,cur_mess->data))
+            MASTER_PRINTF("Stored step counts not restored: they were tuned from different input counts, using %s\n",
+                          StepTuning::counts_str(settings).c_str());
         }
       
       //check for rational approximation
@@ -224,6 +210,10 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   auto& settings=drv->hmc_evol_pars;
   settings.step_tuning.validate();
   settings.step_tuning.inputSteps=settings.nmd_steps;
+  settings.step_tuning.inputNested=settings.nested_steps;
+  settings.step_tuning.inputSubsteps=settings.ngauge_substeps;
+  if(settings.step_tuning.levels and settings.step_tuning.until>0 and settings.diagnostics_force_each<=0)
+    CRASH("TuneStepsLevels balances the levels on the force diagnostics, which need DiagnosticsForceEach>0");
   reversibility_check_in_progress=fileExists(settings.reversibility_check_data_path);
   
   // Load the running configuration and recover its random state normally
@@ -377,11 +367,14 @@ int generate_new_conf(const int itraj,
       if(each>0 and (itraj+1)%each==0)
 	staged_checkpoint_path=settings.reversibility_check_data_path+".tmp";
       
+      ForceDiagnostics diagnostics;
       const double diff_act=
-	multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,false,staged_checkpoint_path);
+	multipseudo_rhmc_step(*new_conf,*conf,drv->sea_theory(),settings,rat_appr,itraj,false,staged_checkpoint_path,&diagnostics);
       acc=test_rhmc_proposal(diff_act,itraj<settings.skip_mtest_ntraj);
       
-      settings.step_tuning.update(settings,itraj+1,diff_act);
+      const bool measured=
+	diagnostics.fermion.samples>0;
+      settings.step_tuning.update(settings,itraj+1,diff_act,measured?&diagnostics:nullptr,fermion_factors(drv->sea_theory()));
       
       //store the topological charge if needed
       drv->sea_theory().topotential_pars.store_if_needed(*conf,itraj);

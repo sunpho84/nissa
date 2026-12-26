@@ -243,7 +243,9 @@ namespace nissa
 	  const Dual mEff=
 	    effective_mass(pp[t]/pp[t+1],t,T);
 	  e[ESTIMATOR_M_EFF][t]=mEff;
-	  e[ESTIMATOR_M_EFF_SAME][t]=effective_mass(ppSame[t]/ppSame[t+1],t,T);
+	  const Dual mEffSame=
+	    effective_mass(ppSame[t]/ppSame[t+1],t,T);
+	  e[ESTIMATOR_M_EFF_SAME][t]=mEffSame;
 	  e[ESTIMATOR_M_EFF_S0P5][t]=effective_mass(sp[t]/sp[t+1],t,T);
 	  
 	  // P5P5(t)=G^2/(2*M)*[exp(-M*t)+exp(-M*(T-t))], and f_pi=2*mu*G/M^2 at maximal twist
@@ -255,6 +257,9 @@ namespace nissa
 	  e[ESTIMATOR_M_OVER_F][t]=mEff/fPi;
 	  
 	  e[ESTIMATOR_S0P5_RATIO][t]=sp[t]/ppSame[t];
+	  
+	  // Same r valence quarks give the Osterwalder-Seiler pion, opposite r the twisted mass one
+	  e[ESTIMATOR_OS_TM_SPLITTING][t]=mEffSame*mEffSame-mEff*mEff;
 	}
       
       return e;
