@@ -126,11 +126,15 @@ namespace nissa
 				 EoField<quad_su3>& conf,
 				 const theory_pars_t& theory_pars,
 				 const hmc_evol_pars_t& simul_pars,
-				 const std::vector<rat_approx_t>& rat_appr)
+				 const std::vector<rat_approx_t>& rat_appr,
+				 std::vector<double>* factorActions)
   {
     //create pseudo-fermions and store action
     double pf_action=0;
-    const auto factors=fermion_factors(theory_pars);
+    const std::vector<FermionFactor> factors=fermion_factors(theory_pars);
+    if(factorActions)
+      factorActions->assign(factors.size(),0);
+    
     for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
 	const int iflav=factors[ifactor].flavour;
@@ -143,6 +147,8 @@ namespace nissa
 	    const double pf_action_flav=
 	      generate_pseudo_fermion(pf[ifactor][ipf],conf,theory_pars.backfield[iflav],rat_appr[nappr_per_quark*ifactor+RAT_APPR_PF_GEN],simul_pars.pf_action_residue,q);
 	    pf_action+=pf_action_flav;
+	    if(factorActions)
+	      (*factorActions)[ifactor]+=pf_action_flav;
 	  }
       }
     

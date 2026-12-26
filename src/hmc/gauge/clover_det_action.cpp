@@ -74,9 +74,13 @@ namespace nissa
   
   double clover_det_action(const std::vector<quark_content_t>& quarks,
                            EoField<quad_su3>& conf,
-                           const std::vector<EoField<quad_u1>>& phases)
+                           const std::vector<EoField<quad_u1>>& phases,
+                           std::vector<double>* flavourActions)
   {
     double action=0;
+    if(flavourActions)
+      flavourActions->assign(quarks.size(),0);
+    
     for(size_t flavour=0;flavour<quarks.size();flavour++)
       {
         const auto& q=quarks[flavour];
@@ -116,6 +120,8 @@ namespace nissa
             
             // A pair contributes once, a rooted flavour of degeneracy deg takes deg/2 of it
             action+=q.deg/2.0*flavourAction;
+            if(flavourActions)
+              (*flavourActions)[flavour]=q.deg/2.0*flavourAction;
             rem_backfield_without_stagphases_from_conf(conf,phases[flavour]);
           }
       }

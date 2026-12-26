@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "base/debug.hpp"
@@ -138,6 +139,16 @@ namespace nissa
     /// Statistics of each determinant factor, indexed as fermion_factors lists them
     std::vector<FactorForceStatistics> factors;
     
+    /// Kinetic energy given to the momenta by the kicks of each fermion level, filled by the Omelyan integrator
+    std::vector<double> levelKickEnergy;
+    
+    /// Energy violation of each fermion level, then of the gauge one
+    ///
+    /// The violation of a fermion level is the change of the action of its factors plus the kinetic energy
+    /// given by its kicks, the error of the integrator in following that part of the action; the gauge one
+    /// is the rest of the total, so that they sum to the change of the Hamiltonian
+    std::vector<double> levelEnergyViolation;
+    
     /// Total time spent measuring the factors, to be kept out of the fermion force time
     double factorDiagnosticTime() const
     {
@@ -158,6 +169,48 @@ namespace nissa
           pairedFermion.add(fermion.last,0,0);
           crossM2+=delta*(fermion.last-pairedFermion.mean);
         }
+    }
+    
+    /// Compute the energy violation of the levels from the factor actions at the start and end of the trajectory
+    void setEnergyViolation(const std::vector<FermionFactor>& factorList,
+                            const std::vector<double>& initialActions,
+                            const std::vector<double>& finalActions,
+                            const double deltaH)
+    {
+      const size_t nLevels=levelKickEnergy.size();
+      levelEnergyViolation.assign(nLevels+1,0);
+      double fermion=0;
+      for(size_t l=0;l<nLevels;l++)
+        levelEnergyViolation[l]=levelKickEnergy[l];
+      
+      for(size_t i=0;i<factorList.size();i++)
+        levelEnergyViolation[factorList[i].level]+=finalActions[i]-initialActions[i];
+      
+      for(size_t l=0;l<nLevels;l++)
+        fermion+=levelEnergyViolation[l];
+      levelEnergyViolation[nLevels]=deltaH-fermion;
+    }
+    
+    /// Describe the energy violation of the levels
+    std::string energyViolationStr() const
+    {
+      std::string out;
+      const size_t n=levelEnergyViolation.size();
+      for(size_t l=0;l<n;l++)
+        out+=(l+1<n)?combine("level %zu %.6g ",l,levelEnergyViolation[l]):combine("gauge %.6g",levelEnergyViolation[l]);
+      
+      return out;
+    }
+    
+    /// Append the energy violation of the levels
+    void reportEnergyViolation(FILE* file,
+                               const int trajectory,
+                               const int nsteps,
+                               const int substeps) const
+    {
+      if(not levelEnergyViolation.empty())
+        master_fprintf(file,"Trajectory %d NSteps %d NSubSteps %d energy violation %s\n",
+                       trajectory,nsteps,substeps,energyViolationStr().c_str());
     }
     
     /// Append the statistics for matched configurations, used for covariance-aware tuning

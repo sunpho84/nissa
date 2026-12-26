@@ -4,6 +4,7 @@
 
 #include "hmc/gauge/pure_gauge_Omelyan_integrator.hpp"
 #include "hmc/hmc.hpp"
+#include "hmc/momenta/momenta_action.hpp"
 #include "hmc/momenta/momenta_evolve.hpp"
 #include "hmc/multipseudo/theory_action.hpp"
 #include "hmc/theory_pars.hpp"
@@ -339,7 +340,14 @@ namespace nissa
       [&](const double kickDt)
       {
 	if(occupied[level])
-	  evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,kickDt,diagnostics,level);
+	  {
+	    // The kinetic energy given by the kick enters the energy violation of the level
+	    const double before=
+	      diagnostics?momenta_action(H):0;
+	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,kickDt,diagnostics,level);
+	    if(diagnostics)
+	      diagnostics->levelKickEnergy[level]+=momenta_action(H)-before;
+	  }
 	
 	if(topoKick)
 	  evolve_eo_momenta_with_topological_force(H,conf,theory_pars.topotential_pars,kickDt);
@@ -385,6 +393,8 @@ namespace nissa
     if(simul_pars.nmd_steps)
       {
 	const auto occupied=occupied_levels(theory_pars,simul_pars);
+	if(diagnostics)
+	  diagnostics->levelKickEnergy.assign(simul_pars.nlevels(),0);
 	Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,0,simul_pars.traj_length/simul_pars.nmd_steps);
 	
 	//normalize the configuration

@@ -21,8 +21,14 @@ namespace nissa
 			      const std::vector<std::vector<pseudofermion_t>>& pf,
 			      const std::vector<quark_content_t>& quark_content,
 			      const hmc_evol_pars_t& simul_pars,
-			      const std::vector<rat_approx_t>& rat_appr);
+			      const std::vector<rat_approx_t>& rat_appr,
+			      std::vector<double>* factorActions=nullptr);
   
+  /// Total action of the theory, with the pseudofermion one taken from external_quark_action if not negative
+  ///
+  /// When factorActions is given, it receives the action of each determinant factor, including the clover
+  /// determinant of the factor carrying it; with an external pseudofermion action it must already hold
+  /// the pseudofermion part of each factor
   double full_theory_action(const EoField<quad_su3>& eo_conf,
 			    EoField<quad_su3>& sme_conf,
 			    const EoField<quad_su3>& H,
@@ -30,7 +36,8 @@ namespace nissa
 			    const theory_pars_t& theory_pars,
 			    const hmc_evol_pars_t& simul_pars,
 			    const std::vector<rat_approx_t>& rat_appr,
-			    const double external_quark_action=-1);
+			    const double external_quark_action=-1,
+			    std::vector<double>* factorActions=nullptr);
 }
 
 #endif

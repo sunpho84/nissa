@@ -72,13 +72,16 @@ namespace nissa
 			      const std::vector<std::vector<pseudofermion_t>>& pf,
 			      const std::vector<quark_content_t>& quark_content,
 			      const hmc_evol_pars_t& simul_pars,
-			      const std::vector<rat_approx_t>& rat_appr)
+			      const std::vector<rat_approx_t>& rat_appr,
+			      std::vector<double>* factorActions)
   {
     double glb_action=0;
     
     const int nfl=quark_content.size();
     const double res=simul_pars.pf_action_residue;
     const auto factors=fermion_factors(quark_content);
+    if(factorActions)
+      factorActions->assign(factors.size(),0);
     
     //quark action
     
@@ -116,6 +119,8 @@ namespace nissa
 	    
 	    //compute scalar product
 	    glb_action+=flav_action;
+	    if(factorActions)
+	      (*factorActions)[ifactor]+=flav_action;
 	  }
 	
       }
@@ -131,7 +136,8 @@ namespace nissa
 			    const theory_pars_t& theory_pars,
 			    const hmc_evol_pars_t& simul_pars,
 			    const std::vector<rat_approx_t>& rat_appr,
-			    const double external_quark_action)
+			    const double external_quark_action,
+			    std::vector<double>* factorActions)
   {
     VERBOSITY_LV1_MASTER_PRINTF("Computing action\n");
     
@@ -143,7 +149,7 @@ namespace nissa
 	quark_action=external_quark_action;
       }
     else
-      quark_action=compute_quark_action(sme_conf,theory_pars.backfield,pf,theory_pars.quarks,simul_pars,rat_appr);
+      quark_action=compute_quark_action(sme_conf,theory_pars.backfield,pf,theory_pars.quarks,simul_pars,rat_appr,factorActions);
     VERBOSITY_LV1_MASTER_PRINTF("Quark_action: %16.16lg\n",quark_action);
     
     /// Gauge action
@@ -163,8 +169,16 @@ namespace nissa
       VERBOSITY_LV1_MASTER_PRINTF("Topological_action: %16.16lg\n",topo_action);
     
     /// Clover determinant action
+    std::vector<double> flavourDetActions;
     const double cl_det_action=
-      clover_det_action(theory_pars.quarks,sme_conf,theory_pars.backfield);
+      clover_det_action(theory_pars.quarks,sme_conf,theory_pars.backfield,&flavourDetActions);
+    if(factorActions)
+      {
+        const auto factors=fermion_factors(theory_pars);
+        for(size_t ifactor=0;ifactor<factors.size();ifactor++)
+          if(factors[ifactor].carriesCloverDeterminant)
+            (*factorActions)[ifactor]+=flavourDetActions[factors[ifactor].flavour];
+      }
     if(cl_det_action)
       VERBOSITY_LV1_MASTER_PRINTF("Clover determinant action: %16.16lg\n",cl_det_action);
     

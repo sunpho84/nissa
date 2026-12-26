@@ -21,11 +21,15 @@ namespace nissa
 					    const quark_content_t& q,
 					    const OddField<spincolor>& eta);
   
+  /// Generate the pseudofermions of all factors, returning their action
+  ///
+  /// The action of each factor is stored in factorActions, when given
   double generate_pseudofermions(std::vector<std::vector<pseudofermion_t>>& pf,
 				 EoField<quad_su3>& conf,
 				 const theory_pars_t& theory_pars,
 				 const hmc_evol_pars_t& simul_pars,
-				 const std::vector<rat_approx_t>& rat_appr);
+				 const std::vector<rat_approx_t>& rat_appr,
+				 std::vector<double>* factorActions=nullptr);
 }
 
 #endif

@@ -213,7 +213,9 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   settings.step_tuning.inputNested=settings.nested_steps;
   settings.step_tuning.inputSubsteps=settings.ngauge_substeps;
   if(settings.step_tuning.levels and settings.step_tuning.until>0 and settings.diagnostics_force_each<=0)
-    CRASH("TuneStepsLevels balances the levels on the force diagnostics, which need DiagnosticsForceEach>0");
+    CRASH("TuneStepsLevels balances the levels on the energy violations measured with the force diagnostics, which need DiagnosticsForceEach>0");
+  if(settings.step_tuning.levels and settings.step_tuning.until>0 and settings.hessian_free)
+    CRASH("TuneStepsLevels measures the energy violation of the levels only with the Omelyan integrator");
   reversibility_check_in_progress=fileExists(settings.reversibility_check_data_path);
   
   // Load the running configuration and recover its random state normally

@@ -46,7 +46,8 @@ namespace nissa
 				 theory_pars_t& theory,
 				 hmc_evol_pars_t& settings,
 				 std::vector<rat_approx_t>& poles,
-				 const bool reversibility_check_in_progress)
+				 const bool reversibility_check_in_progress,
+				 std::vector<double>* factorActions)
     {
       double initial_action=0;
       pf=allocate_pseudofermions(theory,settings.npseudo_fs);
@@ -65,9 +66,9 @@ namespace nissa
 	  auto& fermion_conf=*smeared;
 	  set_expansions(poles,fermion_conf,theory,settings);
 	  shift_staggered_rational_poles(theory,poles,1);
-	  const double pf_action=generate_pseudofermions(pf,fermion_conf,theory,settings,poles);
+	  const double pf_action=generate_pseudofermions(pf,fermion_conf,theory,settings,poles,factorActions);
 	  generate_hmc_momenta(H);
-	  initial_action=full_theory_action(out_conf,fermion_conf,H,pf,theory,settings,poles,pf_action);
+	  initial_action=full_theory_action(out_conf,fermion_conf,H,pf,theory,settings,poles,pf_action,factorActions);
 	}
       
       return initial_action;
@@ -96,9 +97,15 @@ namespace nissa
     EoField<quad_su3> H("H");
     std::vector<std::vector<pseudofermion_t>> pf;
     std::optional<EoField<quad_su3>> smeared;
+    
+    const int each=settings.diagnostics_force_each;
+    const bool measure=not reversibility_check_in_progress and each>0 and (itraj+1)%each==0;
+    
+    // The actions of the factors give the energy violation of each level
+    std::vector<double> initialFactorActions;
     const double initial_action=
       start_rhmc_trajectory(check,out_conf,in_conf,H,pf,smeared,theory,settings,
-			    poles,reversibility_check_in_progress);
+			    poles,reversibility_check_in_progress,measure?&initialFactorActions:nullptr);
     
     if(reversibility_check_in_progress)
       H*=-1.0;
@@ -113,32 +120,14 @@ namespace nissa
         integration_settings.nested_steps=check.nested_steps;
       }
     
-    const int each=settings.diagnostics_force_each;
-    const bool measure=not reversibility_check_in_progress and each>0 and (itraj+1)%each==0;
     ForceDiagnostics diagnostics;
     if(integration_settings.hessian_free)
       hessian_free_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
     else
       Omelyan_integrator(H,out_conf,pf,theory,integration_settings,poles,measure?&diagnostics:nullptr);
     
-    if(measure)
-      {
-        FILE* report=open_file(settings.diagnostics_force_path,"a");
-        const double nlinks=static_cast<double>(glbVol)*NDIM;
-        diagnostics.gauge.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"gauge",nlinks);
-        diagnostics.fermion.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"fermion",nlinks);
-        diagnostics.reportPairs(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps);
-        const auto factors=fermion_factors(theory);
-        for(size_t ifactor=0;ifactor<diagnostics.factors.size();ifactor++)
-          diagnostics.factors[ifactor].report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,ifactor,factors[ifactor],nlinks);
-        close_file(report);
-        
-        // Handed to the caller, for the level balance of the step tuning
-        if(measured)
-          *measured=diagnostics;
-      }
-    
     double delta_action=0;
+    std::vector<double> finalFactorActions;
     if(reversibility_check_in_progress)
       finish_reversibility_check(check,out_conf,itraj,
 				 settings.reversibility_check_data_path,
@@ -147,11 +136,36 @@ namespace nissa
     else
       {
 	theory.fsmear_pars.smear(*smeared,out_conf);
-	const double final_action=full_theory_action(out_conf,*smeared,H,pf,theory,settings,poles);
+	const double final_action=
+	  full_theory_action(out_conf,*smeared,H,pf,theory,settings,poles,-1,measure?&finalFactorActions:nullptr);
 	delta_action=final_action-initial_action;
 	
 	if(not staged_checkpoint_path.empty())
 	  write_reversibility_data(in_conf,out_conf,H,pf,staged_checkpoint_path,settings);
+      }
+    
+    if(measure)
+      {
+        const auto factors=fermion_factors(theory);
+        if(not diagnostics.levelKickEnergy.empty())
+          {
+            diagnostics.setEnergyViolation(factors,initialFactorActions,finalFactorActions,delta_action);
+            MASTER_PRINTF("Energy violation: %s\n",diagnostics.energyViolationStr().c_str());
+          }
+        
+        FILE* report=open_file(settings.diagnostics_force_path,"a");
+        const double nlinks=static_cast<double>(glbVol)*NDIM;
+        diagnostics.gauge.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"gauge",nlinks);
+        diagnostics.fermion.report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,"fermion",nlinks);
+        diagnostics.reportPairs(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps);
+        diagnostics.reportEnergyViolation(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps);
+        for(size_t ifactor=0;ifactor<diagnostics.factors.size();ifactor++)
+          diagnostics.factors[ifactor].report(report,itraj+1,settings.nmd_steps,settings.ngauge_substeps,ifactor,factors[ifactor],nlinks);
+        close_file(report);
+        
+        // Handed to the caller, for the level balance of the step tuning
+        if(measured)
+          *measured=diagnostics;
       }
     
     shift_staggered_rational_poles(theory,poles,-1);
