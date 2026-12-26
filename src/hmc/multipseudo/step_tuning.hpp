@@ -44,6 +44,9 @@ namespace nissa
     /// Sum of acceptance probabilities in the current block
     double probabilitySum{0};
     
+    /// Outer step count given in the input, which a stored count can replace only if unchanged
+    int inputSteps{0};
+    
     /// Check arithmetic prerequisites when adaptation is enabled
     void validate() const
     {

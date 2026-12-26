@@ -54,7 +54,8 @@ void write_conf(const std::string& path,
   const auto& tuning=drv->hmc_evol_pars.step_tuning;
   std::ostringstream tuning_data;
   tuning_data<<std::setprecision(17)<<drv->hmc_evol_pars.nmd_steps<<" "
-             <<tuning.samples<<" "<<tuning.probabilitySum;
+             <<tuning.samples<<" "<<tuning.probabilitySum<<" "
+             <<tuning.inputSteps;
   ILDG_string_message_append_to_last(&mess,"StepTuning",tuning_data.str().c_str());
   
   //theory and evolution parameters
@@ -136,7 +137,20 @@ void read_conf(EoField<quad_su3>& conf,
         {
           auto& tuning=drv->hmc_evol_pars.step_tuning;
           std::istringstream data(cur_mess->data);
-          data>>drv->hmc_evol_pars.nmd_steps>>tuning.samples>>tuning.probabilitySum;
+          int steps=0,samples=0,inputSteps=0;
+          double probabilitySum=0;
+          data>>steps>>samples>>probabilitySum;
+          
+          // Older records lack the input count, and a changed input count is a deliberate restart of the tuning
+          if(data>>inputSteps and inputSteps==tuning.inputSteps)
+            {
+              drv->hmc_evol_pars.nmd_steps=steps;
+              tuning.samples=samples;
+              tuning.probabilitySum=probabilitySum;
+            }
+          else
+            MASTER_PRINTF("Stored NSteps %d not restored: it was tuned from a different input NSteps, using %d\n",
+                          steps,drv->hmc_evol_pars.nmd_steps);
         }
       
       //check for rational approximation
@@ -207,8 +221,9 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   int nflavs=drv->sea_theory().nflavs();
   if(nflavs==0) init_sweeper(drv->sea_theory().gauge_action_name);
   
-  const auto& settings=drv->hmc_evol_pars;
+  auto& settings=drv->hmc_evol_pars;
   settings.step_tuning.validate();
+  settings.step_tuning.inputSteps=settings.nmd_steps;
   reversibility_check_in_progress=fileExists(settings.reversibility_check_data_path);
   
   // Load the running configuration and recover its random state normally
