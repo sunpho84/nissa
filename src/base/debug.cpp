@@ -5,6 +5,7 @@
 #define EXTERN_DEBUG
 # include "base/debug.hpp"
 
+#include <algorithm>
 #include <chrono>
 
 #ifdef USE_MPI
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/time.h>
+#include <vector>
 
 #ifdef USE_CUDA
 # include <cuda_runtime.h>
@@ -102,14 +104,18 @@ namespace nissa
     
     // if(is_master_rank())
       {
-	//expand error message
-	char mess[1024];
-	va_list ap;
+	// Expand the error message, sized to fit however long it is
+	va_list ap,apCopy;
 	va_start(ap,templ);
-	vsprintf(mess,templ,ap);
+	va_copy(apCopy,ap);
+	const int length=
+	  vsnprintf(nullptr,0,templ,ap);
+	std::vector<char> mess(std::max(length,0)+1);
+	vsnprintf(mess.data(),mess.size(),templ,apCopy);
+	va_end(apCopy);
 	va_end(ap);
 	
-	fprintf(stderr,RED_HIGHLIGHT "on rank %d ERROR on line %d of file \"%s\", message error: \"%s\"." DO_NOT_HIGHLIGHT,rank,line,file,mess);
+	fprintf(stderr,RED_HIGHLIGHT "on rank %d ERROR on line %d of file \"%s\", message error: \"%s\"." DO_NOT_HIGHLIGHT,rank,line,file,mess.data());
 	fprintf(stderr,"Memory used: %ld bytes per rank (%ld bytes total)\n",required_memory,required_memory*nranks);
 	
 	// Print the failing rank's stack even when it is not rank zero
@@ -134,7 +140,7 @@ namespace nissa
 	char str2[1024];
 	va_list ap;
 	va_start(ap,templ);
-	vsprintf(str2,templ,ap);
+	vsnprintf(str2,sizeof(str2),templ,ap);
 	va_end(ap);
 	
 	internal_crash(line,file,"%s %s",str1,str2);
@@ -154,7 +160,7 @@ namespace nissa
 	va_list ap;
 	va_start(ap,templ);
 	char mess[1024];
-	vsprintf(mess,templ,ap);
+	vsnprintf(mess,sizeof(mess),templ,ap);
 	va_end(ap);
 	
 	internal_crash(line,file,"%s, MPI raised error: %s",mess,err);
@@ -170,7 +176,7 @@ namespace nissa
 	va_list ap;
 	va_start(ap,templ);
 	char mess[1024];
-	vsprintf(mess,templ,ap);
+	vsnprintf(mess,sizeof(mess),templ,ap);
 	va_end(ap);
 	
 	internal_crash(line,file,"%s, cuda raised error: %s",mess,cudaGetErrorString(rc));
