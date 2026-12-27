@@ -104,8 +104,13 @@ int nread_conf=0;
 double read_conf_time=0;
 std::string rnd_gen_mess;
 
+/// Read a configuration, with its messages
+///
+/// requireChecksum refuses a corrupted file: set when restarting a run, which would otherwise
+/// continue silently from it, and unset for analysed files written by other suites
 void read_conf(EoField<quad_su3>& conf,
-	       const char *path)
+	       const char *path,
+	       const bool requireChecksum)
 {
   START_TIMING(read_conf_time,nread_conf);
   
@@ -116,7 +121,7 @@ void read_conf(EoField<quad_su3>& conf,
   ILDG_message_init_to_last(&mess);
   
   //read the conf
-  read_ildg_gauge_conf_and_split_into_eo_parts(conf,path,&mess);
+  read_ildg_gauge_conf_and_split_into_eo_parts(conf,path,&mess,requireChecksum);
   
   //scan messages, applying the shifts of the rational approximations after reading them
   std::string ratApproxShifts;
@@ -222,7 +227,7 @@ void init_program_to_run(start_conf_cond_t start_conf_cond)
   if(fileExists(drv->conf_pars.path))
     {
       MASTER_PRINTF("File %s found, loading\n",drv->conf_pars.path.c_str());
-      read_conf(*conf,drv->conf_pars.path.c_str());
+      read_conf(*conf,drv->conf_pars.path.c_str(),true);
       conf_created=false;
       
       init_rnd_gen();
@@ -729,7 +734,7 @@ void run_program_for_analysis()
   std::vector<std::string>::iterator it=drv->an_conf_list.begin();
   do
     {
-      read_conf(*conf,it->c_str());
+      read_conf(*conf,it->c_str(),false);
       measurements(*new_conf,*conf,itraj,0,drv->sea_theory().gauge_action_name);
       
       nconf_analyzed++;
