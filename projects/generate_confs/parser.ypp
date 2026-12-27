@@ -89,9 +89,11 @@
 %token <int_numb> TK_INT
 %token <int_numb> TK_QUANTITY
 %type <int_numb> int_numb
+%type <double_numb> double_expr
 %left TK_MINUS TK_PLUS
 %left TK_TIMES TK_DIV
 %precedence NEG
+%precedence TK_QUANTITY
 %right TK_POW
 // A Stout following a TopoPotential smears the potential, not the theory
 %precedence TOPO_POTENTIAL_END
@@ -1029,19 +1031,31 @@ text: TK_QUOTED_TEXT {$$=$1;}
 ;
 
 //double
-double_numb: TK_DOUBLE {$$=$1;}
-         | int_numb {$$=$1;}
-         | TK_PLUS double_numb %prec NEG {$$=$2;}
-         | TK_MINUS double_numb %prec NEG {$$=-$2;}
-         | double_numb TK_PLUS double_numb {$$=$1+$3;}
-         | double_numb TK_MINUS double_numb {$$=$1-$3;}
-         | double_numb TK_TIMES double_numb {$$=$1*$3;}
-         | double_numb TK_DIV double_numb {$$=$1/$3;}
-         | double_numb TK_POW double_numb {$$=pow($1,$3);}
-         | '(' double_numb ')' {$$=$2;}
+// The type of an expression follows from its literals: integer arithmetic while only integers
+// enter, double arithmetic as soon as a double literal does
+double_numb: int_numb {$$=$1;}
+           | double_expr {$$=$1;}
 ;
-
-//integer
+double_expr: TK_DOUBLE {$$=$1;}
+           | TK_PLUS double_expr %prec NEG {$$=$2;}
+           | TK_MINUS double_expr %prec NEG {$$=-$2;}
+           | double_expr TK_PLUS double_expr {$$=$1+$3;}
+           | double_expr TK_PLUS int_numb {$$=$1+$3;}
+           | int_numb TK_PLUS double_expr {$$=$1+$3;}
+           | double_expr TK_MINUS double_expr {$$=$1-$3;}
+           | double_expr TK_MINUS int_numb {$$=$1-$3;}
+           | int_numb TK_MINUS double_expr {$$=$1-$3;}
+           | double_expr TK_TIMES double_expr {$$=$1*$3;}
+           | double_expr TK_TIMES int_numb {$$=$1*$3;}
+           | int_numb TK_TIMES double_expr {$$=$1*$3;}
+           | double_expr TK_DIV double_expr {$$=$1/$3;}
+           | double_expr TK_DIV int_numb {$$=$1/$3;}
+           | int_numb TK_DIV double_expr {$$=$1/$3;}
+           | double_expr TK_POW double_expr {$$=pow($1,$3);}
+           | double_expr TK_POW int_numb {$$=pow($1,$3);}
+           | int_numb TK_POW double_expr {$$=pow($1,$3);}
+           | '(' double_expr ')' {$$=$2;}
+;
 int_numb: TK_INT {$$=$1;}
         | TK_PLUS int_numb %prec NEG {$$=$2;}
         | TK_MINUS int_numb %prec NEG {$$=-$2;}
