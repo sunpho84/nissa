@@ -110,16 +110,17 @@ namespace nissa
   
   namespace
   {
-    /// Solve D(massSign*mass)*out=in for the given quark
+    /// Solve D(massSign*mass)*out=in for the given quark, iterating in single precision if asked
     void invert_tmclov_tuning(LxField<spincolor>& out,
 			      const LxField<quad_su3>& conf,
 			      const TmclovTuningQuark& q,
 			      const double massSign,
 			      const double residue,
-			      const LxField<spincolor>& in)
+			      const LxField<spincolor>& in,
+			      const bool mixedPrecision)
     {
       const int maxIterations=1000000;
-      inv_tmclovD_cg_eoprec(out,std::nullopt,conf,q.kappa,AnisDopPars{},q.cSW,massSign*q.mass,maxIterations,residue,in);
+      inv_tmclovD_cg_eoprec(out,std::nullopt,conf,q.kappa,AnisDopPars{},q.cSW,massSign*q.mass,maxIterations,residue,in,mixedPrecision);
     }
     
     /// Multiply by gamma5, diagonal in the chiral basis
@@ -180,7 +181,8 @@ namespace nissa
 					     const TmclovTuningQuark& quark,
 					     const double residue,
 					     const LxField<spincolor>& eta,
-					     const bool direct)
+					     const bool direct,
+					     const bool mixedPrecision)
   {
     LxField<clover_term_t> unitClover("tuning unit clover");
     clover_term(unitClover,1.0,conf);
@@ -194,7 +196,7 @@ namespace nissa
     if(not direct)
       {
 	gamma5_prod(inserted,eta);
-	invert_tmclov_tuning(sol,conf,quark,-1,residue,inserted);
+	invert_tmclov_tuning(sol,conf,quark,-1,residue,inserted,mixedPrecision);
 	gamma5_prod(chi,sol);
       }
     
@@ -207,7 +209,7 @@ namespace nissa
 	
 	if(direct)
 	  {
-	    invert_tmclov_tuning(sol,conf,quark,+1,residue,inserted);
+	    invert_tmclov_tuning(sol,conf,quark,+1,residue,inserted,mixedPrecision);
 	    global_scalar_prod(res[i],eta,sol,density);
 	  }
 	else
@@ -225,7 +227,8 @@ namespace nissa
 							     const int nSeaHits,
 							     const int deg,
 							     const rnd_t noise,
-							     const uint32_t seed)
+							     const uint32_t seed,
+							     const bool mixedPrecision)
   {
     const int T=glbSize[0];
     TmclovTuningCorrelators res(T);
@@ -267,7 +270,7 @@ namespace nissa
 		    const double massSign,
 		    const LxField<spincolor>& in)
     {
-      invert_tmclov_tuning(out,conf,q,massSign,residue,in);
+      invert_tmclov_tuning(out,conf,q,massSign,residue,in,mixedPrecision);
     };
     
     // phi solves with the twisted mass, phiOpp and chi with the opposite one on the P5 and S0
@@ -381,7 +384,7 @@ namespace nissa
       {
 	fill_random_field(source,stream.getDrawer<spincolor>(),noise);
 	const std::array<complex,3> traces=
-	  tmclov_tuning_traces(conf,quark,residue,source);
+	  tmclov_tuning_traces(conf,quark,residue,source,false,mixedPrecision);
 	for(int i=0;i<3;i++)
 	  res.sea[i]-=deg*traces[i][RE]/nSeaHits;
       }
@@ -417,7 +420,7 @@ namespace nissa
       static_cast<uint32_t>(pars.seed)+2654435761u*static_cast<uint32_t>(iconf);
     const TmclovTuningQuark quark{q.kappa,q.mass,q.cSW};
     const TmclovTuningCorrelators corr=
-      compute_tmclov_tuning_correlators(lxConf,quark,quark,pars.residue,pars.nhits,pars.nSeaHits,q.deg,pars.rnd_type,seed);
+      compute_tmclov_tuning_correlators(lxConf,quark,quark,pars.residue,pars.nhits,pars.nSeaHits,q.deg,pars.rnd_type,seed,pars.mixedPrecision);
     const TmclovTuningRecord record{iconf,q.kappa,q.mass,q.cSW,corr};
     
     FILE* file=open_file(pars.path,confCreated?"w":"a");

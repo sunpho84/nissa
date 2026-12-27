@@ -165,13 +165,13 @@ namespace nissa
 									  const int maxIterations,
 									  const double residue,
 									  const OddField<spincolor>& source,
-									  const bool useSinglePrec)
+									  const bool useMixedPrec)
   {
     if(not poles.empty())
       {
 	using namespace internal;
 	
-	if(useSinglePrec)
+	if(useMixedPrec)
 	  {
 	    const double start=take_time();
 	    inv_tmclovDkern_eoprec_square_cgm_portable_single(solutions,conf,kappa,Cl_odd,invCl_evn,mu,poles,maxIterations,residue,source);

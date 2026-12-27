@@ -303,6 +303,7 @@
 %token TK_NCONFS
 %token TK_FLAVOUR
 %token TK_NSEAHITS
+%token TK_MIXED_PRECISION
 //ellesettete
 %type <ellesettete_meas> ellesettete_meas
 %token TK_MEAS_ELLESETTETE
@@ -353,7 +354,7 @@
 %token TK_REVERSIBILITY_CHECK_DATA_PATH
 %token TK_REVERSIBILITY_REPORT_PATH
 %token TK_PRESERVE_REVERSIBILITY_CHECK
-%token TK_SINGLE_PRECISION_FORCE
+%token TK_MIXED_PRECISION_FORCE
 %token TK_TUNE_STEPS_REPORT_PATH
 %token TK_DIAGNOSTICS_FORCE_EACH
 %token TK_DIAGNOSTICS_FORCE_PATH
@@ -814,7 +815,7 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_REVERSIBILITY_CHECK_DATA_PATH '=' text {driver->hmc_evol_pars.reversibility_check_data_path=*$4;delete $4;}
                   | global_evolve_pars TK_REVERSIBILITY_REPORT_PATH '=' text {driver->hmc_evol_pars.reversibility_report_path=*$4;delete $4;}
                   | global_evolve_pars TK_PRESERVE_REVERSIBILITY_CHECK '=' int_numb {driver->hmc_evol_pars.preserve_reversibility_check=$4;}
-                  | global_evolve_pars TK_SINGLE_PRECISION_FORCE '=' int_numb {driver->hmc_evol_pars.single_precision_force=$4;}
+                  | global_evolve_pars TK_MIXED_PRECISION_FORCE '=' int_numb {driver->hmc_evol_pars.mixed_precision_force=$4;}
                   | global_evolve_pars TK_TUNE_STEPS_REPORT_PATH '=' text {driver->hmc_evol_pars.step_tuning.reportPath=*$4;delete $4;}
                   | global_evolve_pars TK_TUNE_STEPS_AFTER '=' int_numb {driver->hmc_evol_pars.step_tuning.after=$4;}
                   | global_evolve_pars TK_TUNE_STEPS_UNTIL '=' int_numb {driver->hmc_evol_pars.step_tuning.until=$4;}
@@ -897,6 +898,7 @@ tmclov_tuning_meas: TK_MEAS_TMCLOV_TUNING {$$=new TmclovTuningMeasPars();}
                   | tmclov_tuning_meas TK_FLAVOUR '=' int_numb {$$->flavour=$4;}
                   | tmclov_tuning_meas TK_SEED '=' int_numb {$$->seed=$4;}
                   | tmclov_tuning_meas TK_NSEAHITS '=' int_numb {$$->nSeaHits=$4;}
+                  | tmclov_tuning_meas TK_MIXED_PRECISION '=' int_numb {$$->mixedPrecision=$4;}
 ;
 
 ////////////////////////////////////////////////// ELLESETTETE //////////////////////////////////////////////////

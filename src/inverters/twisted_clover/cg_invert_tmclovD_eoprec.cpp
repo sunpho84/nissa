@@ -18,6 +18,7 @@
 #include "dirac_operators/tmclovQ/dirac_operator_tmclovQ.hpp"
 #include "geometry/geometry_eo.hpp"
 #include "geometry/geometry_mix.hpp"
+#include "inverters/templates/cg_reliable_invert_template.hpp"
 #include "inverters/twisted_mass/cg_invert_tmD_eoprec.hpp"
 #include "new_types/su3_op.hpp"
 #include "operations/su3_paths/clover_term.hpp"
@@ -42,9 +43,35 @@ namespace nissa
 					    const double& mass,
 					    const int& nitermax,
 					    const double& residue,
-					    const OddField<spincolor>& source)
+					    const OddField<spincolor>& source,
+					    const bool useMixedPrec)
   {
-    if(use_128_bit_precision)
+    if(useMixedPrec)
+      {
+	if(guess)
+	  CRASH("no guess in the mixed precision solver");
+	if(anisDopPars.isAnis)
+	  CRASH("no anisotropy in the mixed precision solver");
+	
+	OddField<spincolor> temp1("temp1",WITH_HALO);
+	EvnField<spincolor> temp2("temp2",WITH_HALO);
+	const ApplyTmclovDkernSquareFunctor<double> applyDouble(conf,kappa,Cl_odd,invCl_evn,mass,temp1,temp2);
+	
+	const auto singleConf=conf.fundCast<float>(WITH_HALO);
+	const auto singleCl_odd=Cl_odd.fundCast<float>();
+	const auto singleInvCl_evn=invCl_evn.fundCast<float>();
+	OddField<SpinColor<float>> singleTemp1("single temp1",WITH_HALO);
+	EvnField<SpinColor<float>> singleTemp2("single temp2",WITH_HALO);
+	const ApplyTmclovDkernSquareFunctor<float> applySingle(singleConf,kappa,singleCl_odd,singleInvCl_evn,mass,singleTemp1,singleTemp2);
+	
+	cg_reliable_invert(sol,
+			   UnshiftedOperator<ApplyTmclovDkernSquareFunctor<double>>{applyDouble},
+			   UnshiftedOperator<ApplyTmclovDkernSquareFunctor<float>>{applySingle},
+			   nitermax,
+			   residue,
+			   source);
+      }
+    else if(use_128_bit_precision)
       {
 	CRASH("reimplement");
 	//inv_tmclovDkern_eoprec_square_eos_cg_128(sol,guess,conf,kappa,cSW,Cl_odd,invCl_evn,mass,nitermax,residue,source);
@@ -63,7 +90,8 @@ namespace nissa
 				    const double& mass,
 				    const int& nitermax,
 				    const double& residue,
-				    const LxField<spincolor>& source_lx)
+				    const LxField<spincolor>& source_lx,
+				    const bool useMixedPrec)
   {
     // set_borders_invalid(conf_lx);
     // communicate_lx_quad_su3_borders(conf_lx);
@@ -107,7 +135,7 @@ namespace nissa
     
     //Equation (9) using solution_eos[EVN] as temporary vector
     OddField<spincolor> oddTemp("oddTemp",WITH_HALO);
-    inv_tmclovDkern_eoprec_square_eos_cg(oddTemp,guess_Koo,conf_eos,kappa,anisDopPars,cSW,Cl_odd,invCl_evn,mass,nitermax,residue,varphi);
+    inv_tmclovDkern_eoprec_square_eos_cg(oddTemp,guess_Koo,conf_eos,kappa,anisDopPars,cSW,Cl_odd,invCl_evn,mass,nitermax,residue,varphi,useMixedPrec);
     if(guess_Koo) (*guess_Koo)=oddTemp; //if a guess was passed, return new one
     
     //Equation (10)
@@ -153,7 +181,8 @@ namespace nissa
 			     const double& mass,
 			     const int& nitermax,
 			     const double& targResidue,
-			     const LxField<spincolor>& source_lx)
+			     const LxField<spincolor>& source_lx,
+			     const bool useMixedPrec)
   {
     /// Keep track of convergence
     bool solved=false;
@@ -182,7 +211,7 @@ namespace nissa
 #endif
     
     if(not solved)
-      inv_tmclovD_cg_eoprec_native(solution_lx,guess_Koo,conf_lx,kappa,anisDopPars,cSW,mass,nitermax,targResidue,source_lx);
+      inv_tmclovD_cg_eoprec_native(solution_lx,guess_Koo,conf_lx,kappa,anisDopPars,cSW,mass,nitermax,targResidue,source_lx,useMixedPrec);
     
     if(check_inversion_residue)
       {

@@ -48,7 +48,7 @@ namespace nissa
 					      const theory_pars_t& tp,
 					      const std::vector<rat_approx_t>& appr,
 					      const double residue,
-					      const bool useSinglePrec,
+					      const bool useMixedPrec,
 					      const int level,
 					      std::vector<FactorForceStatistics>* statistics,
 					      std::map<size_t,EoField<quad_su3>>* contributions)
@@ -103,7 +103,7 @@ namespace nissa
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[ifactor][ipf].field),bf,app,residue,useSinglePrec);
+		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[ifactor][ipf].field),bf,app,residue,useMixedPrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
 		// The even-even clover determinant enters once per flavour
@@ -115,7 +115,7 @@ namespace nissa
 							q,
 							residue,
 							factor.carriesCloverDeterminant and ipf==0,
-							useSinglePrec);
+							useMixedPrec);
 		break;
 	      default:
 		CRASH("unknown discretization");
@@ -162,7 +162,7 @@ namespace nissa
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
 			   const double residue,
-			   const bool useSinglePrec,
+			   const bool useMixedPrec,
 			   const int level,
 			   std::vector<FactorForceStatistics>* statistics,
 			   const bool sampleNorms,
@@ -190,7 +190,7 @@ namespace nissa
     if(stack==nullptr and physics.fsmear_pars.nlevels()>0)
       stack=&ownStack.emplace(physics.fsmear_pars,conf);
     
-    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
+    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residue,useMixedPrec,level,statistics,sampled);
     if(not project)
       return;
     

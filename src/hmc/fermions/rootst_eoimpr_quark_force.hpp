@@ -13,7 +13,7 @@ namespace nissa
 					  const EoField<quad_u1>& u1b,
 					  const rat_approx_t& appr,
 					  const double residue,
-					  const bool useSinglePrec=false);
+					  const bool useMixedPrec=false);
 }
 
 #endif

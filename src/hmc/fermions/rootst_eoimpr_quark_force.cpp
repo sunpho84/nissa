@@ -22,7 +22,7 @@ namespace nissa
 					  const EoField<quad_u1>& u1b,
 					  const rat_approx_t& appr,
 					  const double residue,
-					  const bool useSinglePrec)
+					  const bool useMixedPrec)
   {
     const int nterms=
       appr.degree();
@@ -38,7 +38,7 @@ namespace nissa
     //invert the various terms
     STOP_TIMING(quark_force_over_time);
     const int maxIterations=1000000;
-    inv_stD2ee_m2_cgm_run_hm_up_to_comm_prec(chi_e,eo_conf,appr.poles,maxIterations,residue,pf,useSinglePrec);
+    inv_stD2ee_m2_cgm_run_hm_up_to_comm_prec(chi_e,eo_conf,appr.poles,maxIterations,residue,pf,useMixedPrec);
     
     UNPAUSE_TIMING(quark_force_over_time);
     

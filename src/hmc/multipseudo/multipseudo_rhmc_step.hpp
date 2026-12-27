@@ -67,8 +67,9 @@ namespace nissa
     /// Archive completed reversibility checkpoints with the trajectory number
     bool preserve_reversibility_check{def_preserve_reversibility_check};
     
-    /// Solve the staggered force systems in single precision with double-precision verification and cleanup
-    bool single_precision_force{def_single_precision_force};
+    /// Solve the force systems in single precision with double-precision verification and correction; the input
+    /// accepts MixedPrecisionForce and its former name SinglePrecisionForce
+    bool mixed_precision_force{def_mixed_precision_force};
     
     /// Number of fermion integration levels
     int nlevels() const
@@ -125,8 +126,8 @@ namespace nissa
     /// Default value for preserve_reversibility_check
     static constexpr bool def_preserve_reversibility_check{false};
     
-    /// Default value for single_precision_force
-    static constexpr bool def_single_precision_force{false};
+    /// Default value for mixed_precision_force
+    static constexpr bool def_mixed_precision_force{false};
     
     /// Default number of explicitly supplied pseudofermion counts
     static constexpr size_t def_npseudo_fs_size{0};
@@ -153,7 +154,7 @@ namespace nissa
 	  if(full or reversibility_check_data_path!=def_reversibility_check_data_path) os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
 	  if(full or reversibility_report_path!=def_reversibility_report_path) os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
 	  if(full or preserve_reversibility_check!=def_preserve_reversibility_check) os<<" PreserveReversibilityCheck\t=\t"<<preserve_reversibility_check<<"\n";
-	  if(full or single_precision_force!=def_single_precision_force) os<<" SinglePrecisionForce\t=\t"<<single_precision_force<<"\n";
+	  if(full or mixed_precision_force!=def_mixed_precision_force) os<<" MixedPrecisionForce\t=\t"<<mixed_precision_force<<"\n";
 	  if(not nested_steps.empty())
 	    {
 	      os<<" NSteps\t\t=\t{"<<nmd_steps;
@@ -193,7 +194,7 @@ namespace nissa
         reversibility_check_data_path!=def_reversibility_check_data_path or
         reversibility_report_path!=def_reversibility_report_path or
         preserve_reversibility_check!=def_preserve_reversibility_check or
-        single_precision_force!=def_single_precision_force or
+        mixed_precision_force!=def_mixed_precision_force or
         nmd_steps!=def_nmd_steps or
         not nested_steps.empty() or
         ngauge_substeps!=def_ngauge_substeps or

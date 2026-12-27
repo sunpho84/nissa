@@ -22,9 +22,9 @@ namespace nissa
 						       const int niter_max,
 						       const double residue,
 						       const EvnField<color>& pf,
-						       const bool useSinglePrec=false)
+						       const bool useMixedPrec=false)
   {
-    inv_stD2ee_m2_cgm_portable_run_hm_up_to_comm_prec(chi_e,eo_conf,poles,niter_max,residue,pf,useSinglePrec);
+    inv_stD2ee_m2_cgm_portable_run_hm_up_to_comm_prec(chi_e,eo_conf,poles,niter_max,residue,pf,useMixedPrec);
   }
 }
 

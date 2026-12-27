@@ -28,7 +28,7 @@ namespace nissa
                                              const quark_content_t& q,
                                              const double residue,
                                              const bool addDeterminant,
-                                             const bool useSinglePrec)
+                                             const bool useMixedPrec)
   {
     const int nterms=
       appr.degree();
@@ -44,7 +44,7 @@ namespace nissa
     std::vector<OddField<spincolor>> chi(nterms,{"chi",WITH_HALO});
     STOP_TIMING(quark_force_over_time);
     const int maxIterations=1000000;
-    inv_tmclovDkern_eoprec_square_cgm_run_hm_up_to_comm_prec(chi,conf,q.kappa,clover.oddPart,inverse,q.mass,appr.poles,maxIterations,residue,pf,useSinglePrec);
+    inv_tmclovDkern_eoprec_square_cgm_run_hm_up_to_comm_prec(chi,conf,q.kappa,clover.oddPart,inverse,q.mass,appr.poles,maxIterations,residue,pf,useMixedPrec);
     UNPAUSE_TIMING(quark_force_over_time);
     
     std::optional<EoField<clover_term_t>> cloverGradient;

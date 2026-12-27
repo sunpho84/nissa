@@ -281,6 +281,7 @@ MeasTmclovTuning DEBUG_PRINTF("Found MeasTmclovTuning\n");return TK_MEAS_TMCLOV_
 NConfs DEBUG_PRINTF("Found NConfs\n");return TK_NCONFS;
 Flavour DEBUG_PRINTF("Found Flavour\n");return TK_FLAVOUR;
 NSeaHits DEBUG_PRINTF("Found NSeaHits\n");return TK_NSEAHITS;
+MixedPrecision DEBUG_PRINTF("Found MixedPrecision\n");return TK_MIXED_PRECISION;
 MeasElleSettete DEBUG_PRINTF("Found MeasElleSettete\n");return TK_MEAS_ELLESETTETE;
 
  /* parameters for PutPourri */
@@ -342,7 +343,8 @@ CheckReversibilityEach DEBUG_PRINTF("Found CheckReversibilityEach\n");return TK_
 ReversibilityCheckDataPath return TK_REVERSIBILITY_CHECK_DATA_PATH;
 ReversibilityReportPath return TK_REVERSIBILITY_REPORT_PATH;
 PreserveReversibilityCheck return TK_PRESERVE_REVERSIBILITY_CHECK;
-SinglePrecisionForce DEBUG_PRINTF("Found SinglePrecisionForce\n");return TK_SINGLE_PRECISION_FORCE;
+MixedPrecisionForce DEBUG_PRINTF("Found MixedPrecisionForce\n");return TK_MIXED_PRECISION_FORCE;
+SinglePrecisionForce DEBUG_PRINTF("Found SinglePrecisionForce, the former name of MixedPrecisionForce\n");return TK_MIXED_PRECISION_FORCE;
 TuneStepsReportPath return TK_TUNE_STEPS_REPORT_PATH;
 TuneStepsAfter return TK_TUNE_STEPS_AFTER;
 TuneStepsUntil return TK_TUNE_STEPS_UNTIL;

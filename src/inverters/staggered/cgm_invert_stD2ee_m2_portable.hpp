@@ -13,7 +13,7 @@ namespace nissa
 						       const int maxIterations,
 						       const double residue,
 						       const EvnField<color>& source,
-						       const bool useSinglePrec=false);
+						       const bool useMixedPrec=false);
   
   inline void summ_src_and_all_inv_stD2ee_m2_cgm_portable(EvnField<color>& chi_e,
 							  const EoField<quad_su3>& eo_conf,

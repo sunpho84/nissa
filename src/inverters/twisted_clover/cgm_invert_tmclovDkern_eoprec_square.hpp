@@ -31,9 +31,9 @@ namespace nissa
 								       const int maxIterations,
 								       const double residue,
 								       const OddField<spincolor>& source,
-								       const bool useSinglePrec=false)
+								       const bool useMixedPrec=false)
   {
-    inv_tmclovDkern_eoprec_square_cgm_portable_run_hm_up_to_comm_prec(solutions,conf,kappa,Cl_odd,invCl_evn,mu,poles,maxIterations,residue,source,useSinglePrec);
+    inv_tmclovDkern_eoprec_square_cgm_portable_run_hm_up_to_comm_prec(solutions,conf,kappa,Cl_odd,invCl_evn,mu,poles,maxIterations,residue,source,useMixedPrec);
   }
 }
 

@@ -20,7 +20,7 @@ namespace nissa
 									  const int maxIterations,
 									  const double residue,
 									  const OddField<spincolor>& source,
-									  const bool useSinglePrec=false);
+									  const bool useMixedPrec=false);
   
   /// Apply the rational function of the square of the twisted-clover kernel to the source
   inline void summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm_portable(OddField<spincolor>& chi,

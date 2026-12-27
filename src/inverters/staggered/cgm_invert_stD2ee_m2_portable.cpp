@@ -122,13 +122,13 @@ namespace nissa
 						       const int maxIterations,
 						       const double residue,
 						       const EvnField<color>& source,
-						       const bool useSinglePrec)
+						       const bool useMixedPrec)
   {
     if(not poles.empty())
       {
 	using namespace internal;
 	
-	if(useSinglePrec)
+	if(useMixedPrec)
 	  {
 	    const double start=take_time();
 	    inv_stD2ee_m2_cgm_portable_single(solutions,conf,poles,maxIterations,residue,source);

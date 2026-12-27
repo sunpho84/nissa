@@ -110,12 +110,14 @@ namespace nissa
   /// Estimate eta^dagger*D^-1*dD/dlambda*eta for kappa, mass and cSW
   ///
   /// The default solves D^dagger=gamma5*D(-mass)*gamma5 once on eta, serving the three
-  /// insertions; direct solves D on each inserted noise instead, to check the former
+  /// insertions; direct solves D on each inserted noise instead, to check the former. With
+  /// mixedPrecision the solves iterate in single precision, with reliable updates in double
   std::array<complex,3> tmclov_tuning_traces(const LxField<quad_su3>& conf,
 					     const TmclovTuningQuark& quark,
 					     const double residue,
 					     const LxField<spincolor>& eta,
-					     const bool direct=false);
+					     const bool direct=false,
+					     const bool mixedPrecision=false);
   
   /// Measure the correlators and their derivatives on a configuration including the boundary phases
   ///
@@ -134,7 +136,8 @@ namespace nissa
 							     const int nSeaHits,
 							     const int deg,
 							     const rnd_t noise,
-							     const uint32_t seed);
+							     const uint32_t seed,
+							     const bool mixedPrecision=false);
   
   /// Parameters of the measurements for the tuning of kappa, twisted mass and cSW
   struct TmclovTuningMeasPars :
@@ -151,6 +154,12 @@ namespace nissa
     
     /// Number of volume noises estimating the derivative of the fermion action, for the dependence of the sea
     int nSeaHits;
+    
+    /// Whether the solves iterate in single precision, with reliable updates reaching the residue in double
+    ///
+    /// To be moved in the future into base_fermionic_meas_t, with a common parser rule, so that every
+    /// fermionic measurement has it, passing it to inv_stD_cg for the staggered ones
+    int mixedPrecision;
     
     /// Default number of gauge configurations, enough for the jackknife error to be reliable
     int def_nConfs() const
@@ -174,6 +183,12 @@ namespace nissa
     int def_nSeaHits() const
     {
       return 4;
+    }
+    
+    /// Default precision: mixed, the residue being reached in double anyway
+    int def_mixedPrecision() const
+    {
+      return 1;
     }
     
     /// Default first trajectory
@@ -230,6 +245,7 @@ namespace nissa
       if(flavour!=def_flavour() or full) os<<" Flavour\t=\t"<<flavour<<"\n";
       if(seed!=def_seed() or full) os<<" Seed\t\t=\t"<<seed<<"\n";
       if(nSeaHits!=def_nSeaHits() or full) os<<" NSeaHits\t=\t"<<nSeaHits<<"\n";
+      if(mixedPrecision!=def_mixedPrecision() or full) os<<" MixedPrecision\t=\t"<<mixedPrecision<<"\n";
       
       return os.str();
     }
@@ -248,7 +264,8 @@ namespace nissa
 	nConfs!=def_nConfs() or
 	flavour!=def_flavour() or
 	seed!=def_seed() or
-	nSeaHits!=def_nSeaHits();
+	nSeaHits!=def_nSeaHits() or
+	mixedPrecision!=def_mixedPrecision();
     }
     
     /// Construct with the defaults
@@ -256,7 +273,8 @@ namespace nissa
       nConfs(def_nConfs()),
       flavour(def_flavour()),
       seed(def_seed()),
-      nSeaHits(def_nSeaHits())
+      nSeaHits(def_nSeaHits()),
+      mixedPrecision(def_mixedPrecision())
     {
       path=def_path();
       after=def_tuning_after();

@@ -6,6 +6,9 @@
 
 namespace nissa
 {
+  /// Solve the twisted-clover operator with e/o preconditioning, by an external solver if available,
+  /// otherwise by the CG on the odd sites: with useMixedPrec this iterates in single precision, with
+  /// reliable updates in double
   void inv_tmclovD_cg_eoprec(LxField<spincolor>& solution_lx,
 			     std::optional<OddField<spincolor>> guess_Koo,
 			     const LxField<quad_su3>& conf_lx,
@@ -15,7 +18,8 @@ namespace nissa
 			     const double& mass,
 			     const int& nitermax,
 			     const double& targResidue,
-			     const LxField<spincolor>& source_lx);
+			     const LxField<spincolor>& source_lx,
+			     const bool useMixedPrec=false);
 }
 
 #endif

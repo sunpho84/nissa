@@ -26,7 +26,7 @@ namespace nissa
                                              const theory_pars_t& tp,
                                              const std::vector<rat_approx_t>& appr,
                                              const double residue,
-                                             const bool useSinglePrec,
+                                             const bool useMixedPrec,
                                              const int level=-1,
                                              std::vector<FactorForceStatistics>* statistics=nullptr,
                                              std::map<size_t,EoField<quad_su3>>* contributions=nullptr);
@@ -40,7 +40,7 @@ namespace nissa
   
   /// Compute and remap the quark force of the factors on the given level, all of them when negative
   ///
-  /// The force solves of every discretization run in FP32, verified in FP64, with useSinglePrec.
+  /// The force solves of every discretization run in FP32, verified in FP64, with useMixedPrec.
   /// With statistics, the cost of each factor is accumulated in it and, with sampleNorms, the norm
   /// of its projected force too; F is computed as without statistics. A sharedStack, smearing conf,
   /// avoids building it again; without project, F is left on the smeared links, to be projected by
@@ -51,7 +51,7 @@ namespace nissa
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
 			   const double residue,
-			   const bool useSinglePrec=false,
+			   const bool useMixedPrec=false,
 			   const int level=-1,
 			   std::vector<FactorForceStatistics>* statistics=nullptr,
 			   const bool sampleNorms=true,
