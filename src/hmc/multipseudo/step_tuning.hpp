@@ -11,6 +11,7 @@
 
 #include "hmc/multipseudo/force_diagnostics.hpp"
 #include "routines/ios.hpp"
+#include "routines/mpi_routines.hpp"
 
 namespace nissa
 {
@@ -361,8 +362,10 @@ namespace nissa
           std::vector<double> K(nLevels),c(nLevels),weight(nLevels,0);
           for(size_t l=0;l<nLevels;l++)
             {
-              K[l]=forces.violation[l]/forces.samples;
-              c[l]=forces.cost[l]/forces.samples;
+              // Times, and so costs, differ among ranks: the master's are taken, so that every rank
+              // takes the same decision
+              K[l]=broadcast(forces.violation[l]/forces.samples);
+              c[l]=broadcast(forces.cost[l]/forces.samples);
               if(K[l]>0 and c[l]>0)
                 weight[l]=std::pow(K[l]/c[l],0.2);
             }

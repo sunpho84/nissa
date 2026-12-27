@@ -91,7 +91,7 @@ namespace nissa
   bool get_ME_flag(ILDG_header &header);
   int ILDG_File_search_record(ILDG_header &header,ILDG_File &file,const char *record_name,ILDG_message *mess=NULL);
   void ILDG_File_close(ILDG_File &file);
-  void ILDG_File_master_write(ILDG_File &file,void *data,size_t nbytes_req);
+  uint64_t ILDG_File_master_write(ILDG_File &file,void *data,size_t nbytes_req);
   void ILDG_File_read_all(void *data,ILDG_File &file,size_t nbytes_req);
   /// Read the payload after its record header has been consumed
   std::string ILDG_File_read_record(ILDG_File& file,

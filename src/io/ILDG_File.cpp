@@ -250,8 +250,9 @@ namespace nissa
     ILDG_File_seek_to_next_eight_multiple(file);
   }
   
-  //write from first node
-  void ILDG_File_master_write(ILDG_File &file,void *data,size_t nbytes_req)
+  /// Write from the master rank, returning on every rank the length written by the master, by which all
+  /// ranks have advanced in the file
+  uint64_t ILDG_File_master_write(ILDG_File &file,void *data,size_t nbytes_req)
   {
     if(is_master_rank())
       {
@@ -259,16 +260,21 @@ namespace nissa
 	  fwrite(data,1,nbytes_req,file);
 	
 	if(nbytes_written!=nbytes_req) CRASH("wrote %zu bytes instead of %zu required",nbytes_written,nbytes_req);
-	
-	//this is a blocking routine
-	ILDG_File_skip_nbytes(file,0);
       }
-    else
-      ILDG_File_skip_nbytes(file,nbytes_req);
+    
+    // The other ranks skip what the master wrote, as their own data can differ in length and
+    // would misplace their part of a following binary record
+    const uint64_t nbytesWritten=
+      broadcast((uint64_t)nbytes_req);
+    
+    //this is a blocking routine
+    ILDG_File_skip_nbytes(file,is_master_rank()?0:nbytesWritten);
     
     //sync
     fflush(file);
     MPI_Barrier(MPI_COMM_WORLD);
+    
+    return nbytesWritten;
   }
   
   //build record header
