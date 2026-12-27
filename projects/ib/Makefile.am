@@ -1,11 +1,12 @@
 bin_PROGRAMS+= \
-	$(top_builddir)/bin/ib \
-	$(top_builddir)/bin/test_wip \
+	$(top_builddir)/bin/ib
+
+# Built only on request, with "make bin/checks"
+EXTRA_PROGRAMS+= \
 	$(top_builddir)/bin/checks
 
 assembly_reports+= \
-        %D%/contr.s \
-        %D%/test_wip.s
+        %D%/contr.s
 
 # $(top_builddir)/bin/checks_ib
 # $(top_builddir)/bin/EU3_source
@@ -46,9 +47,7 @@ __top_builddir__bin_ib_SOURCES=%D%/ib.cpp $(common_sources)
 __top_builddir__bin_ib_LDADD=$(LDADD)
 __top_builddir__bin_ib_LDFLAGS=$(LDFLAGS)
 
-__top_builddir__bin_test_wip_SOURCES=%D%/test_wip.cpp
-__top_builddir__bin_test_wip_LDADD=$(LDADD)
-__top_builddir__bin_test_wip_LDFLAGS=$(LDFLAGS)
+# test_wip.cpp is a scratch program, not built
 
 # __top_builddir__bin_EU3_source_SOURCES=%D%/EU3_source.cpp $(common_sources)
 # __top_builddir__bin_EU3_source_LDADD=$(LDADD)

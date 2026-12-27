@@ -1,5 +1,6 @@
 #init to empty
 bin_PROGRAMS=
+EXTRA_PROGRAMS=
 include_HEADERS=
 BUILT_SOURCES=
 EXTRA_DIST=
