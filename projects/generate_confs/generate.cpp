@@ -27,6 +27,10 @@ bool reversibility_check_in_progress=false;
 
 //traj
 double init_time,max_traj_time=0;
+
+/// Longest time of the measurements after a trajectory, carried by the configuration, so that a job
+/// knows their cost before an expensive one falls due
+double max_meas_time=0;
 int ntraj_prod;
 int itraj;
 int conf_created;
@@ -81,6 +85,9 @@ void write_conf(const std::string& path,
   if(drv->sea_theory().topotential_pars.flag==2)
     drv->sea_theory().topotential_pars.grid.append_to_message_with_name(mess,"TopoGrid");
   
+  // Longest measurement time, giving the next job its time budget
+  ILDG_string_message_append_to_last(&mess,"MeasurementTime",combine("%.6f",max_meas_time).c_str());
+  
   //scalar_rng status
   const std::string rngState=random_generators_state();
   ILDG_string_message_append_to_last(&mess,"RND_gen_status",rngState.c_str());
@@ -131,6 +138,7 @@ void read_conf(EoField<quad_su3>& conf,
 	ratApproxShifts=cur_mess->data;
       
       if(strcasecmp(cur_mess->name,"MD_traj")==0) sscanf(cur_mess->data,"%d",&itraj);
+      if(strcasecmp(cur_mess->name,"MeasurementTime")==0) sscanf(cur_mess->data,"%lg",&max_meas_time);
       if(scalar_rng_inited==0 and strcasecmp(cur_mess->name,"RND_gen_status")==0) rnd_gen_mess=cur_mess->data;
       if(drv->sea_theory().topotential_pars.flag==2 and strcasecmp(cur_mess->name,"TopoGrid")==0)
 	drv->sea_theory().topotential_pars.grid.convert_from_message(*cur_mess);
@@ -611,12 +619,16 @@ void store_conf_if_necessary()
   else stored_last_conf=false;
 }
 
-//increase total time used to generate configurations
-void increase_max_time_per_traj(double init_traj_time)
+/// Update the longest trajectory and measurement times with those of the last step
+void increase_max_time_per_traj(const double init_traj_time,
+				const double meas_time)
 {
-  //increase the traj time
-  double single_traj_time=broadcast(take_time()-init_traj_time);
-  max_traj_time=std::max(max_traj_time,single_traj_time);
+  const double step_time=
+    broadcast(take_time()-init_traj_time);
+  const double meas=
+    broadcast(meas_time);
+  max_traj_time=std::max(max_traj_time,step_time-meas);
+  max_meas_time=std::max(max_meas_time,meas);
 }
 
 //check if we have enough time to make another conf
@@ -626,10 +638,11 @@ bool enough_time()
   if(max_traj_time==0)
     return true;
   
+  // Measurements are expensive only after some trajectories, so their longest time is always added
   const double remaining_time=broadcast(drv->walltime-(take_time()-init_time));
-  const bool can_continue=remaining_time>=max_traj_time;
-  VERBOSITY_LV2_MASTER_PRINTF("Remaining walltime: %.6f s, longest measured step: %.6f s (%s)\n",
-			      remaining_time,max_traj_time,can_continue?"continuing":"stopping");
+  const bool can_continue=remaining_time>=max_traj_time+max_meas_time;
+  VERBOSITY_LV2_MASTER_PRINTF("Remaining walltime: %.6f s, longest trajectory: %.6f s, longest measurement: %.6f s (%s)\n",
+			      remaining_time,max_traj_time,max_meas_time,can_continue?"continuing":"stopping");
   
   return can_continue;
 }
@@ -685,6 +698,7 @@ void run_program_for_production()
   while(check_if_continue())
     {
       const double init_traj_time=take_time();
+      double meas_time=0;
       if(reversibility_check_in_progress)
 	{
 	  if(conf_created)
@@ -704,7 +718,9 @@ void run_program_for_production()
 	      itraj++;
 	    }
 	  
+	  meas_time=-take_time();
 	  measurements(*new_conf,*conf,itraj,acc,drv->sea_theory().gauge_action_name);
+	  meas_time+=take_time();
 	  const bool staged_check=not staged_checkpoint_path.empty();
 	  if(staged_check or (drv->conf_pars.store_running and itraj%drv->conf_pars.store_running==0))
 	    write_conf(drv->conf_pars.path,*conf);
@@ -721,7 +737,7 @@ void run_program_for_production()
 	  conf_created=0;
 	}
       
-      increase_max_time_per_traj(init_traj_time);
+      increase_max_time_per_traj(init_traj_time,meas_time);
     }
   
   MASTER_PRINTF("Performed %d trajectories\n\n",ntraj_prod);
