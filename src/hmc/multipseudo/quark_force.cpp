@@ -145,6 +145,16 @@ namespace nissa
       }
   }
   
+  void project_smeared_quark_force(EoField<quad_su3>& F,
+                                   const EoField<quad_su3>& conf,
+                                   FsmearStack* stack)
+  {
+    if(stack)
+      stack->remap(F);
+    
+    compute_quark_force_finish_computation(F,conf);
+  }
+  
   //take into account the stout remapping procedure
   void compute_quark_force(EoField<quad_su3>& F,
 			   EoField<quad_su3>& conf,
@@ -155,9 +165,12 @@ namespace nissa
 			   const bool useSinglePrec,
 			   const int level,
 			   std::vector<FactorForceStatistics>* statistics,
-			   const bool sampleNorms)
+			   const bool sampleNorms,
+			   FsmearStack* sharedStack,
+			   const bool project)
   {
-    const int nlevls=physics.fsmear_pars.nlevels();
+    if(not project and statistics)
+      CRASH("The statistics of the factors need the projected force");
     
     // Factors entering this force: one alone has the whole force, measured without its contribution
     std::vector<size_t> active;
@@ -171,18 +184,17 @@ namespace nissa
     auto* sampled=
       (statistics and sampleNorms and active.size()>1)?&contributions:nullptr;
     
-    //first of all we take care of the trivial case
-    std::optional<FsmearStack> stack;
-    if(nlevls==0)
-      compute_quark_force_no_stout_remapping(F,conf,pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
-    else
-      {
-        stack.emplace(physics.fsmear_pars,conf);
-        compute_quark_force_no_stout_remapping(F,stack->final_conf(),pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
-        stack->remap(F);
-      }
+    // The smearing is built here unless shared with other forces at the same gauge configuration
+    std::optional<FsmearStack> ownStack;
+    FsmearStack* stack=sharedStack;
+    if(stack==nullptr and physics.fsmear_pars.nlevels()>0)
+      stack=&ownStack.emplace(physics.fsmear_pars,conf);
     
-    compute_quark_force_finish_computation(F,conf);
+    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residue,useSinglePrec,level,statistics,sampled);
+    if(not project)
+      return;
+    
+    project_smeared_quark_force(F,conf,stack);
     
     // Project each contribution as the total force, which is left untouched
     for(auto& [ifactor,contribution] : contributions)

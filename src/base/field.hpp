@@ -1841,6 +1841,15 @@ namespace nissa
 	evenPart.template norm2<Acc>()+
 	oddPart.template norm2<Acc>();
     }
+    
+    /// Real part of the scalar product with another field, summed over both parities
+    template <typename Acc=Fund>
+    Acc realPartOfScalarProdWith(const EoField& oth) const
+    {
+      return
+	evenPart.template realPartOfScalarProdWith<Acc>(oth.evenPart)+
+	oddPart.template realPartOfScalarProdWith<Acc>(oth.oddPart);
+    }
   };
   
   /// Loop on both parities

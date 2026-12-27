@@ -10,6 +10,8 @@
 
 namespace nissa
 {
+  struct FsmearStack;
+  
   void compute_quark_force_finish_computation(EoField<quad_su3>& F,
 					      const EoField<quad_su3>& conf);
   
@@ -29,11 +31,20 @@ namespace nissa
                                              std::vector<FactorForceStatistics>* statistics=nullptr,
                                              std::map<size_t,EoField<quad_su3>>* contributions=nullptr);
   
+  /// Pull back a force on the smeared links to the original ones, then project it on the algebra
+  ///
+  /// Both steps are linear, so forces at the same gauge configuration can be summed before them
+  void project_smeared_quark_force(EoField<quad_su3>& F,
+                                   const EoField<quad_su3>& conf,
+                                   FsmearStack* stack);
+  
   /// Compute and remap the quark force of the factors on the given level, all of them when negative
   ///
   /// The force solves of every discretization run in FP32, verified in FP64, with useSinglePrec.
   /// With statistics, the cost of each factor is accumulated in it and, with sampleNorms, the norm
-  /// of its projected force too; F is computed as without statistics
+  /// of its projected force too; F is computed as without statistics. A sharedStack, smearing conf,
+  /// avoids building it again; without project, F is left on the smeared links, to be projected by
+  /// project_smeared_quark_force, which excludes statistics
   void compute_quark_force(EoField<quad_su3>& F,
 			   EoField<quad_su3>& conf,
 			   std::vector<std::vector<pseudofermion_t>>& pf,
@@ -43,7 +54,9 @@ namespace nissa
 			   const bool useSinglePrec=false,
 			   const int level=-1,
 			   std::vector<FactorForceStatistics>* statistics=nullptr,
-			   const bool sampleNorms=true);
+			   const bool sampleNorms=true,
+			   FsmearStack* sharedStack=nullptr,
+			   const bool project=true);
 
 }
 

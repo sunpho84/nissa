@@ -2,6 +2,10 @@
 # include "config.hpp"
 #endif
 
+#include <algorithm>
+#include <memory>
+#include <optional>
+
 #include "hmc/gauge/pure_gauge_Omelyan_integrator.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_action.hpp"
@@ -10,6 +14,7 @@
 #include "hmc/theory_pars.hpp"
 
 #include "operations/gaugeconf.hpp"
+#include "operations/smearing/fsmear.hpp"
 
 #include "fermion_factors.hpp"
 #include "quark_force.hpp"
@@ -284,6 +289,99 @@ namespace nissa
     evolve_eo_momenta_with_force(H,F,dt);
   }
   
+  /// Apply together the kicks of the fermion levels accumulated at the current gauge configuration
+  ///
+  /// The forces depend only on the gauge field, and enter the momenta linearly: the kicks of all levels
+  /// between two moves of the gauge field act at the same configuration, so that the kicks of one level
+  /// merge into one, and all of them share the smearing. Without diagnostics the forces, weighted by their
+  /// steps, are also summed on the smeared links and pulled back once. With diagnostics each level is
+  /// projected on its own, to sample its norm, and the kinetic energy given by the joint kick is shared
+  /// among the levels, each taking its product with the initial momenta and half of the cross terms
+  void apply_pending_quark_kicks(EoField<quad_su3>& H,
+                                 EoField<quad_su3>& conf,
+                                 std::vector<std::vector<pseudofermion_t>>& pf,
+                                 theory_pars_t& theory_pars,
+                                 hmc_evol_pars_t& simul_pars,
+                                 std::vector<rat_approx_t>& rat_appr,
+                                 ForceDiagnostics* diagnostics,
+                                 std::vector<double>& pending)
+  {
+    std::vector<int> levels;
+    for(int level=0;level<(int)pending.size();level++)
+      if(pending[level]!=0)
+        levels.push_back(level);
+    
+    if(levels.empty())
+      return;
+    
+    VERBOSITY_LV2_MASTER_PRINTF("Applying the kicks of %zu fermion levels at the same gauge configuration\n",levels.size());
+    
+    const double stackStart=
+      take_time();
+    std::optional<FsmearStack> stack;
+    if(theory_pars.fsmear_pars.nlevels()>0)
+      stack.emplace(theory_pars.fsmear_pars,conf);
+    FsmearStack* sharedStack=
+      stack?&*stack:nullptr;
+    
+    // The smearing time is shared by the levels
+    const double stackShare=
+      (take_time()-stackStart)/levels.size();
+    
+    const double residue=
+      simul_pars.md_residue;
+    const bool single=
+      simul_pars.single_precision_force;
+    
+    if(diagnostics)
+      {
+        // Projected force of each level, then the momenta change it gives
+        std::vector<std::unique_ptr<EoField<quad_su3>>> changes;
+        EoField<quad_su3> total("total momenta change");
+        total.reset();
+        for(const int level : levels)
+          {
+            EoField<quad_su3> F("F");
+            const double start=take_time();
+            const double factorTime=diagnostics->factorDiagnosticTime();
+            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residue,single,level,&diagnostics->factors,true,sharedStack);
+            
+            // The factor measurements are not part of the force time, its share of the smearing is
+            diagnostics->fermion.addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime-stackShare);
+            diagnostics->pair();
+            
+            auto& change=
+              *changes.emplace_back(std::make_unique<EoField<quad_su3>>("momenta change"));
+            change.reset();
+            evolve_eo_momenta_with_force(change,F,pending[level]);
+            total+=change;
+          }
+        
+        for(size_t i=0;i<levels.size();i++)
+          diagnostics->levelKickEnergy[levels[i]]+=
+            changes[i]->realPartOfScalarProdWith<double>(H)+changes[i]->realPartOfScalarProdWith<double>(total)/2;
+        
+        H+=total;
+      }
+    else
+      {
+        EoField<quad_su3> total("total quark force");
+        total.reset();
+        for(const int level : levels)
+          {
+            EoField<quad_su3> F("F");
+            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residue,single,level,nullptr,false,sharedStack,false);
+            F*=pending[level];
+            total+=F;
+          }
+        
+        project_smeared_quark_force(total,conf,sharedStack);
+        evolve_eo_momenta_with_force(H,total,1);
+      }
+    
+    std::fill(pending.begin(),pending.end(),0.0);
+  }
+  
   ////////////////////////////////////// MACRO OMELYAN ////////////////////////////////////////////////
   
   /// Steps per trajectory or per half-step of the parent, for a fermion level
@@ -327,6 +425,7 @@ namespace nissa
 		     std::vector<rat_approx_t>& rat_appr,
 		     ForceDiagnostics* diagnostics,
 		     const std::vector<bool>& occupied,
+		     std::vector<double>& pending,
 		     const int level,
 		     const double dt)
   {
@@ -339,15 +438,9 @@ namespace nissa
     const auto kick=
       [&](const double kickDt)
       {
+	// Applied with the other kicks at the same gauge configuration, before it is next moved
 	if(occupied[level])
-	  {
-	    // The kinetic energy given by the kick enters the energy violation of the level
-	    const double before=
-	      diagnostics?momenta_action(H):0;
-	    evolve_momenta_with_quark_force(H,conf,pf,theory_pars,simul_pars,rat_appr,kickDt,diagnostics,level);
-	    if(diagnostics)
-	      diagnostics->levelKickEnergy[level]+=momenta_action(H)-before;
-	  }
+	  pending[level]+=kickDt;
 	
 	if(topoKick)
 	  evolve_eo_momenta_with_topological_force(H,conf,theory_pars.topotential_pars,kickDt);
@@ -358,9 +451,12 @@ namespace nissa
       [&]()
       {
 	if(level+1==simul_pars.nlevels())
-	  Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,dt,diagnostics?&diagnostics->gauge:nullptr);
+	  {
+	    apply_pending_quark_kicks(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,pending);
+	    Omelyan_pure_gauge_evolver_eo_conf(H,conf,theory_pars,simul_pars,dt,diagnostics?&diagnostics->gauge:nullptr);
+	  }
 	else
-	  Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,level+1,dt/level_steps(simul_pars,level+1)/2);
+	  Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,pending,level+1,dt/level_steps(simul_pars,level+1)/2);
       };
     
     //     Compute H(t+lambda*dt) i.e. v1=v(t)+a[r(t)]*lambda*dt (first half step)
@@ -395,7 +491,9 @@ namespace nissa
 	const auto occupied=occupied_levels(theory_pars,simul_pars);
 	if(diagnostics)
 	  diagnostics->levelKickEnergy.assign(simul_pars.nlevels(),0);
-	Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,0,simul_pars.traj_length/simul_pars.nmd_steps);
+	std::vector<double> pending(simul_pars.nlevels(),0);
+	Omelyan_level(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,occupied,pending,0,simul_pars.traj_length/simul_pars.nmd_steps);
+	apply_pending_quark_kicks(H,conf,pf,theory_pars,simul_pars,rat_appr,diagnostics,pending);
 	
 	//normalize the configuration
 	unitarize_eo_conf_maximal_trace_projecting(conf);
