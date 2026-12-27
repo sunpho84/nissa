@@ -1,3 +1,10 @@
+%top{
+  // Older nvcc versions warn about the scanner state set but unused in the generated code
+#ifdef __NVCC__
+# pragma nv_diag_suppress 550
+#endif
+}
+
 %option case-insensitive
 %option nounput
 %option noyywrap
