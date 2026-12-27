@@ -15,13 +15,15 @@
 
 namespace nissa
 {
-  /// Energy violations and costs of the levels, summed over the measured trajectories of a tuning block
+  /// Energy violations and costs of the levels, summed over the measured trajectories
   ///
-  /// The levels are the fermion ones, outermost first, then the gauge one
+  /// The levels are the fermion ones, outermost first, then the gauge one. The sums are carried over the
+  /// tuning blocks with a decaying weight, the normalization of the violations making them independent of
+  /// the step counts
   struct StepTuningForces
   {
-    /// Number of measured trajectories summed
-    int samples{0};
+    /// Weighted number of measured trajectories summed
+    double samples{0};
     
     /// Squared energy violation of each level times N^4, N being its total number of steps
     ///
@@ -38,6 +40,16 @@ namespace nissa
       samples=0;
       violation.assign(nLevels,0);
       cost.assign(nLevels,0);
+    }
+    
+    /// Multiply all the sums by the given weight, to forget the older trajectories
+    void decay(const double weight)
+    {
+      samples*=weight;
+      for(double& v : violation)
+        v*=weight;
+      for(double& c : cost)
+        c*=weight;
     }
     
     /// Add the diagnostics of one trajectory, integrated with the given total steps of each level
@@ -137,8 +149,24 @@ namespace nissa
     /// Gauge substeps given in the input
     int inputSubsteps{0};
     
-    /// Energy violations of the current block, used when balancing the levels
+    /// Energy violations of the measured trajectories, used when balancing the levels
     StepTuningForces forces;
+    
+    /// Weight of the measured trajectories of the past blocks at each rebalance
+    ///
+    /// A single level estimated on the 3-4 measured trajectories of a block is uncertain by about 40%,
+    /// enough to make the counts oscillate; keeping half of the past brings the effective samples to twice
+    /// the ones of a block
+    static constexpr double forcesMemory=0.5;
+    
+    /// Weighted number of measured trajectories needed to rebalance the levels
+    static constexpr double minForcesSamples=6;
+    
+    /// Largest factor by which the total steps of a level change in one rebalance
+    ///
+    /// The model of the violations scales as 1/N^4 only for small steps, so that a long jump lands where
+    /// it does not hold
+    static constexpr double levelMaxFactor=2;
     
     /// Check arithmetic prerequisites when adaptation is enabled
     void validate() const
@@ -347,9 +375,9 @@ namespace nissa
     /// A level of coefficient K, integrated in N total steps, contributes K/N^4 to the mean squared energy
     /// violation, at a cost c*N. The target is the estimated violation of the current counts, rescaled by
     /// the step factor requested by the acceptance. The cheapest continuous solution has N proportional to
-    /// (K/c)^(1/5); each count is then rounded down or up, and the cheapest combination reaching the target
-    /// is taken, or the most accurate one if none does. The current counts are kept if they are within 30%
-    /// of the target violation and 5% of the cost of the choice
+    /// (K/c)^(1/5), limited within levelMaxFactor of the current one; each count is then rounded down or up,
+    /// and the cheapest combination reaching the target is taken, or the most accurate one if none does. The
+    /// current counts are kept if they are within 30% of the target violation and 5% of the cost of the choice
     template <typename EvolutionSettings>
     void balance_levels(EvolutionSettings& settings,
                         const int trajectory,
@@ -420,8 +448,10 @@ namespace nissa
                   double parent=0.5;
                   for(size_t l=0;l<nLevels;l++)
                     {
+                      const double total=
+                        std::clamp(scale*weight[l],currentSteps[l]/levelMaxFactor,currentSteps[l]*levelMaxFactor);
                       const double wanted=
-                        scale*weight[l]/(2*parent);
+                        total/(2*parent);
                       const double rounded=
                         ((mask>>l)&1)?std::ceil(wanted):std::floor(wanted);
                       counts[l]=std::max(1,static_cast<int>(std::min(rounded,1e6)));
@@ -473,7 +503,7 @@ namespace nissa
             rms+=combine("%s%.3g",(l==0)?"":", ",std::sqrt(K[l])/(currentSteps[l]*currentSteps[l]));
           
           const std::string message=
-            combine("Level balance after trajectory %d on %d measured trajectories: rms energy violation per level {%s}, %s -> %s, estimated rms deltaH %.3g -> %.3g, force seconds per trajectory %.4g -> %.4g\n",
+            combine("Level balance after trajectory %d on %.3g measured trajectories: rms energy violation per level {%s}, %s -> %s, estimated rms deltaH %.3g -> %.3g, force seconds per trajectory %.4g -> %.4g\n",
                     trajectory,forces.samples,rms.c_str(),previous.c_str(),counts_str(settings).c_str(),
                     std::sqrt(currentError),std::sqrt(error_of(nextSteps)),cost_of(currentSteps),cost_of(nextSteps));
           MASTER_PRINTF("%s",message.c_str());
@@ -538,9 +568,10 @@ namespace nissa
                     }
                 }
               
-              // With measured violations all levels are rebalanced together, otherwise only the outer one is rescaled
+              // With enough measured violations all levels are rebalanced together, otherwise only the outer one
+              // is rescaled
               const bool balance=
-                levels and forces.samples>0;
+                levels and forces.samples>=minForcesSamples;
               std::string message;
               if(balance)
                 message=combine("Step tuning after trajectory %d: mean acceptance %.6f, target %.6f, step factor %.6f\n",
@@ -553,6 +584,9 @@ namespace nissa
                   steps=static_cast<int>(next);
                   message=combine("Step tuning after trajectory %d: mean acceptance %.6f, target %.6f, NSteps %d -> %d\n",
                                   trajectory,acceptance,target,previous,steps);
+                  if(levels)
+                    message+=combine("Level balance after trajectory %d postponed: %.3g measured trajectories, %g needed\n",
+                                     trajectory,forces.samples,minForcesSamples);
                 }
               
               MASTER_PRINTF("%s",message.c_str());
@@ -562,9 +596,12 @@ namespace nissa
               samples=0;
               probabilitySum=0;
               
+              // The violations are kept, with less weight, after a rebalance, and fully until it happens
               if(balance)
-                balance_levels(settings,trajectory,factor,order);
-              forces.reset(settings.nested_steps.size()+2);
+                {
+                  balance_levels(settings,trajectory,factor,order);
+                  forces.decay(forcesMemory);
+                }
             }
           
           if(trajectory==until)
