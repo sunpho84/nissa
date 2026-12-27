@@ -399,7 +399,7 @@ Gauss DEBUG_PRINTF("Found Gauss\n");yylval->rnd_type=nissa::RND_GAUSS;return TK_
  /* quantities */
 Days? DEBUG_PRINTF("Found Day(s)\n");yylval->int_numb=24*60*60;return TK_QUANTITY;
 Hours? DEBUG_PRINTF("Found Hour(s)\n");yylval->int_numb=60*60;return TK_QUANTITY;
-Minute? DEBUG_PRINTF("Found Minute(s)\n");yylval->int_numb=60;return TK_QUANTITY;
+Minutes? DEBUG_PRINTF("Found Minute(s)\n");yylval->int_numb=60;return TK_QUANTITY;
 Seconds? DEBUG_PRINTF("Found Second(s)\n");yylval->int_numb=1;return TK_QUANTITY;
 
  /* crash if finds unexpected word or unrecognized char */
