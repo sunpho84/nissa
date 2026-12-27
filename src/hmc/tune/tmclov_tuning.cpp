@@ -139,6 +139,25 @@ namespace nissa
 	  });
     }
     
+    /// Write Gamma*in on the time slice t, zero elsewhere, into out
+    void time_slice_gamma_prod(LxField<spincolor>& out,
+			       const dirac_matr& Gamma,
+			       const int t,
+			       const LxField<spincolor>& in)
+    {
+      PAR(0,locVol,
+	  CAPTURE(Gamma,t,
+		  TO_WRITE(out),
+		  TO_READ(in)),
+	  site,
+	  {
+	    if(glbCoordOfLoclx[site][0]==t)
+	      unsafe_dirac_prod_spincolor(out[site],Gamma,in[site]);
+	    else
+	      spincolor_put_to_zero(out[site]);
+	  });
+    }
+    
     /// Sum over the lattice of b^dagger*a
     void global_scalar_prod(complex& res,
 			    const LxField<spincolor>& b,
@@ -212,20 +231,29 @@ namespace nissa
     TmclovTuningCorrelators res(T);
     
     // gamma5*Gamma at the sink in the twisted basis, the source gamma5 cancelling against the one
-    // of the conjugated propagator: the physical V0 of the charged pion is the twisted A0, while
-    // for two quarks of the same r the physical S0P5 is the twisted P5S0, equal to S0P5 by
-    // reflection, and the physical P5P5 the twisted S0S0
+    // of the conjugated propagator: the physical V0 and A0 of the charged pion are the twisted A0
+    // and V0, while for two quarks of the same r the physical S0P5 is the twisted P5S0, equal to
+    // S0P5 by reflection, the physical P5P5 the twisted S0S0, and the physical A0 is not rotated.
+    // The vector current inserted in P5V0P5 is the same in the two bases
     std::array<dirac_matr,nTmclovTuningCorrs> sinks;
     sinks[TUNING_P5P5]=base_gamma[0];
     sinks[TUNING_V0P5]=dirac_prod(base_gamma[5],base_gamma[9]);
     sinks[TUNING_S0P5]=base_gamma[5];
     sinks[TUNING_P5P5_SAME]=base_gamma[5];
+    sinks[TUNING_A0P5]=dirac_prod(base_gamma[5],base_gamma[4]);
+    sinks[TUNING_A0P5_SAME]=dirac_prod(base_gamma[5],base_gamma[9]);
+    sinks[TUNING_P5V0P5]=base_gamma[0];
     
     // Component kept, its sign, and whether the other one vanishes on each gauge configuration;
-    // the twisted S0S0 enters with the sign making the pion correlator positive
-    const std::array<int,nTmclovTuningCorrs> kept{RE,RE,IM,RE};
-    const std::array<double,nTmclovTuningCorrs> sign{+1,+1,+1,-1};
-    const std::array<bool,nTmclovTuningCorrs> exactlyKept{true,true,false,false};
+    // the twisted S0S0 enters with the sign making the pion correlator positive, A0P5 with the one
+    // giving Z_V*d/dt A0P5=2*mass*P5P5
+    const std::array<int,nTmclovTuningCorrs> kept{RE,RE,IM,RE,IM,IM,RE};
+    const std::array<double,nTmclovTuningCorrs> sign{+1,+1,+1,-1,-1,+1,+1};
+    const std::array<bool,nTmclovTuningCorrs> exactlyKept{true,true,false,false,true,false,false};
+    
+    // Time of the insertion of P5V0P5, from the source
+    const int dtInsertion=
+      tmclovTuningInsertionTime(T);
     
     LxField<clover_term_t> unitClover("tuning unit clover");
     clover_term(unitClover,1.0,conf);
@@ -243,17 +271,21 @@ namespace nissa
     };
     
     // phi solves with the twisted mass, phiOpp and chi with the opposite one on the P5 and S0
-    // sources of the twisted basis, psi is the derivative of phi
+    // sources of the twisted basis, psi is the derivative of phi, phiSeq carries the insertion
+    // of the vector current
     LxField<spincolor> phi("tuning phi",WITH_HALO);
     LxField<spincolor> phiOpp("tuning opposite phi",WITH_HALO);
     LxField<spincolor> chi("tuning chi",WITH_HALO);
     LxField<spincolor> psi("tuning psi",WITH_HALO);
+    LxField<spincolor> phiSeq("tuning sequential phi",WITH_HALO);
     LxField<spincolor> source("tuning source",WITH_HALO);
     LxField<spincolor> sourceS("tuning scalar source",WITH_HALO);
     LxField<complex> density("tuning density");
     
-    // Left line of each correlator: phi for opposite r, phiOpp and chi for the same r
-    const std::array<const LxField<spincolor>*,nTmclovTuningCorrs> left{&phi,&phi,&phiOpp,&chi};
+    // Left line of each correlator: phi for opposite r, phiOpp and chi for the same r; the right
+    // one is phi, but for the insertion
+    const std::array<const LxField<spincolor>*,nTmclovTuningCorrs> left{&phi,&phi,&phiOpp,&chi,&phi,&chi,&phi};
+    const std::array<const LxField<spincolor>*,nTmclovTuningCorrs> right{&phi,&phi,&phi,&phi,&phi,&phi,&phiSeq};
     
     double maxKept=0,maxDiscarded=0;
     
@@ -299,10 +331,14 @@ namespace nissa
 	invert(phiOpp,spectator,-1,source);
 	invert(chi,spectator,-1,sourceS);
 	
+	// Sequential propagator through the vector current on the time slice of the insertion
+	time_slice_gamma_prod(sourceS,base_gamma[4],(t0+dtInsertion)%T,phi);
+	invert(phiSeq,quark,+1,sourceS);
+	
 	for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
 	  {
 	    density.reset();
-	    summ_the_bilinear(density,*left[icorr],sinks[icorr],phi);
+	    summ_the_bilinear(density,*left[icorr],sinks[icorr],*right[icorr]);
 	    accumulate(icorr,TUNING_VALUE,1,t0);
 	  }
 	
@@ -315,21 +351,27 @@ namespace nissa
 	    psi*=-1.0;
 	    
 	    for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
-	      {
-		density.reset();
-		summ_the_bilinear(density,*left[icorr],sinks[icorr],psi);
-		if(tmclovTuningSameR[icorr])
-		  accumulate(icorr,ideriv,2,t0);
-		else
-		  {
-		    summ_the_bilinear(density,psi,sinks[icorr],phi);
-		    accumulate(icorr,ideriv,1,t0);
-		  }
-	      }
+	      if(tmclovTuningHasDerivs[icorr])
+		{
+		  density.reset();
+		  summ_the_bilinear(density,*left[icorr],sinks[icorr],psi);
+		  if(tmclovTuningSameR[icorr])
+		    accumulate(icorr,ideriv,2,t0);
+		  else
+		    {
+		      summ_the_bilinear(density,psi,sinks[icorr],phi);
+		      accumulate(icorr,ideriv,1,t0);
+		    }
+		}
 	  }
       }
     
     res.discarded=(maxKept>0)?maxDiscarded/maxKept:0;
+    
+    for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
+      if(not tmclovTuningHasDerivs[icorr])
+	for(int ideriv=TUNING_D_KAPPA;ideriv<nTmclovTuningDerivs;ideriv++)
+	  res.data[icorr][ideriv].assign(T,std::nan(""));
     
     // The weight det(D^dagger*D)^(deg/2)=[det D(mass)*det D(-mass)]^(deg/2) gives
     // dS/dlambda=-deg*Re Tr[D^-1*dD/dlambda], the two signs of the twisted mass combining by
@@ -393,8 +435,9 @@ namespace nissa
     
     const auto& sea=
       record.corr.sea;
-    master_fprintf(file,"# conf %d kappa %.16lg mass %.16lg cSW %.16lg nhits %d discarded %.3lg sea %+.16le %+.16le %+.16le nseahits %d\n",
-		   record.iconf,record.kappa,record.mass,record.cSW,nhits,record.corr.discarded,sea[0],sea[1],sea[2],record.corr.nSeaHits);
+    master_fprintf(file,"# conf %d kappa %.16lg mass %.16lg cSW %.16lg nhits %d discarded %.3lg sea %+.16le %+.16le %+.16le nseahits %d insertion %d\n",
+		   record.iconf,record.kappa,record.mass,record.cSW,nhits,record.corr.discarded,sea[0],sea[1],sea[2],record.corr.nSeaHits,
+		   tmclovTuningInsertionTime(T));
     master_fprintf(file,"# t");
     for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
       master_fprintf(file," %s d%s/dKappa d%s/dMass d%s/dcSW",

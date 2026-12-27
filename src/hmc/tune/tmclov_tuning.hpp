@@ -17,17 +17,30 @@ namespace nissa
   /// Correlators measured for the tuning of a twisted-clover flavour, named in the physical basis,
   /// sink operator first, source always P5
   ///
-  /// P5P5 and V0P5 are charged correlators of two quarks of opposite r, S0P5 and P5P5same of two
-  /// quarks of the same r: S0P5 would vanish for opposite r, and P5P5same gives the pion of the
-  /// same r to which S0P5 is normalized
-  enum TmclovTuningCorr{TUNING_P5P5,TUNING_V0P5,TUNING_S0P5,TUNING_P5P5_SAME};
+  /// P5P5, V0P5 and A0P5 are charged correlators of two quarks of opposite r, S0P5, P5P5same and
+  /// A0P5same of two quarks of the same r: S0P5 would vanish for opposite r, and P5P5same gives
+  /// the pion of the same r to which S0P5 is normalized. The charged A0P5, being the twisted V0P5,
+  /// renormalizes with Z_V, the A0P5same with Z_A. P5V0P5 is the charged pion with the local
+  /// vector current, flavour diagonal and so equal in the two bases, inserted on one line at
+  /// tmclovTuningInsertionTime(T) from the source, giving Z_V from the conservation of the charge
+  enum TmclovTuningCorr{TUNING_P5P5,TUNING_V0P5,TUNING_S0P5,TUNING_P5P5_SAME,TUNING_A0P5,TUNING_A0P5_SAME,TUNING_P5V0P5};
   
   /// Number of correlators measured for the tuning
-  constexpr int nTmclovTuningCorrs=4;
+  constexpr int nTmclovTuningCorrs=7;
   
   /// Whether each correlator is of two quarks of the same r, its derivative being taken on one line and doubled
   inline constexpr bool tmclovTuningSameR[nTmclovTuningCorrs]=
-    {false,false,true,true};
+    {false,false,true,true,false,true,false};
+  
+  /// Whether the derivatives of each correlator are measured, those of P5V0P5 needing more solves
+  inline constexpr bool tmclovTuningHasDerivs[nTmclovTuningCorrs]=
+    {true,true,true,true,true,true,false};
+  
+  /// Distance of the insertion of P5V0P5 from the source
+  inline constexpr int tmclovTuningInsertionTime(const int T)
+  {
+    return T/4;
+  }
   
   /// Value of a correlator, followed by its derivatives with respect to kappa, mass and cSW
   enum TmclovTuningDeriv{TUNING_VALUE,TUNING_D_KAPPA,TUNING_D_MASS,TUNING_D_CSW};
@@ -37,21 +50,22 @@ namespace nissa
   
   /// Names of the correlators, as written in the data file
   inline const char* tmclovTuningCorrName[nTmclovTuningCorrs]=
-    {"P5P5","V0P5","S0P5","P5P5same"};
+    {"P5P5","V0P5","S0P5","P5P5same","A0P5","A0P5same","P5V0P5"};
   
   /// Correlators of one gauge configuration and their valence derivatives
   ///
-  /// P5P5 and V0P5 are real, exactly on each gauge configuration and noise, while S0P5 is
-  /// imaginary and P5P5same real on the gauge average: only that component is kept. The
-  /// derivatives of P5P5 and V0P5 are exact, those of the correlators of the same r are twice
-  /// the derivative of one of the two lines, which equals the derivative of the pair on the
-  /// gauge average
+  /// P5P5 and V0P5 are real and A0P5 imaginary, exactly on each gauge configuration and noise,
+  /// while S0P5 and A0P5same are imaginary and P5P5same and P5V0P5 real on the gauge average:
+  /// only that component is kept. The derivatives of the charged correlators are exact, those of
+  /// the correlators of the same r are twice the derivative of one of the two lines, which equals
+  /// the derivative of the pair on the gauge average. The derivatives of P5V0P5 are not
+  /// measured, and are not a number
   struct TmclovTuningCorrelators
   {
     /// Entries indexed as [correlator][derivative][t], with t measured from the source
     std::array<std::array<std::vector<double>,nTmclovTuningDerivs>,nTmclovTuningCorrs> data;
     
-    /// Largest discarded component of P5P5 and V0P5, relative to the largest kept one
+    /// Largest discarded component of P5P5, V0P5 and A0P5, relative to the largest kept one
     double discarded{0};
     
     /// Derivative of the fermion action of the flavour with respect to kappa, mass and cSW,
@@ -106,7 +120,8 @@ namespace nissa
   /// Measure the correlators and their derivatives on a configuration including the boundary phases
   ///
   /// The source of each hit is a noise, dense in spin and colour, on a time slice drawn, with the
-  /// noise, from a stream seeded with seed and independent of the global generator. The
+  /// noise, from a stream seeded with seed and independent of the global generator, the vector
+  /// current of P5V0P5 being inserted tmclovTuningInsertionTime(T) after it. The
   /// derivatives are taken with respect to the parameters of quark; spectator gives the second
   /// line of the correlators of the same r, and coincides with quark except to check the
   /// derivative of one line. With nSeaHits volume noises, the derivative of the fermion action
