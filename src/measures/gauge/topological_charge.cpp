@@ -82,6 +82,53 @@ namespace nissa
     charge.invalidateHalo();
   }
   
+  /// Average over the lattice of the energy density of the clover field strength, a^4 E
+  ///
+  /// F_munu=(Q_munu-Q_munu^dagger)/8, Q being the sum of the four leaves, made traceless, and
+  /// E=-sum_{mu<nu} tr(F_munu^2), the plaquette one being 2 sum_{mu<nu} Re tr(1-U_munu)
+  double average_clover_energy_density(const LxField<quad_su3>& conf)
+  {
+    LxField<as2t_su3> leaves("leaves");
+    four_leaves(leaves,conf);
+    
+    LxField<double> density("clover energy density");
+    PAR(0,locVol,
+	CAPTURE(TO_READ(leaves),
+		TO_WRITE(density)),
+	ivol,
+	{
+	  double e=0;
+	  for(int iplan=0;iplan<6;iplan++)
+	    {
+	      const auto& q=leaves[ivol][iplan];
+	      
+	      // Antihermitian part over 8, then traceless
+	      su3 f;
+	      for(int i=0;i<NCOL;i++)
+		for(int j=0;j<NCOL;j++)
+		  {
+		    f[i][j][RE]=(q[i][j][RE]-q[j][i][RE])/8;
+		    f[i][j][IM]=(q[i][j][IM]+q[j][i][IM])/8;
+		  }
+	      const double trace=
+		(f[0][0][IM]+f[1][1][IM]+f[2][2][IM])/NCOL;
+	      for(int i=0;i<NCOL;i++)
+		f[i][i][IM]-=trace;
+	      
+	      // -Re tr(F^2)
+	      for(int i=0;i<NCOL;i++)
+		for(int j=0;j<NCOL;j++)
+		  e-=f[i][j][RE]*f[j][i][RE]-f[i][j][IM]*f[j][i][IM];
+	    }
+	  density[ivol]=e;
+	});
+    
+    double total;
+    density.reduce(total);
+    
+    return total/glbVol;
+  }
+  
   /// total topological charge
   double total_topological_charge_lx_conf(const LxField<quad_su3>& conf)
   {
@@ -281,7 +328,11 @@ namespace nissa
 	double totCharge;
 	charge.reduce(totCharge);
 	
-	master_fprintf(file,"%d %d %+16.16lg %16.16lg\n",iconf,nSmooth,totCharge,plaq);
+	/// Energy density of the clover field strength, the plaquette giving the other definition
+	const double cloverEnergy=
+	  average_clover_energy_density(smoothedConf);
+	
+	master_fprintf(file,"%d %d %+16.16lg %16.16lg %16.16lg\n",iconf,nSmooth,totCharge,plaq,cloverEnergy);
 	
 	//correlators if asked
 	if(pars.measCorr and nSmooth%pars.measCorr==0)

@@ -115,6 +115,9 @@ namespace nissa
   
   double total_topological_charge_lx_conf(const LxField<quad_su3>& conf);
   
+  /// Average over the lattice of the energy density of the clover field strength, a^4 E
+  double average_clover_energy_density(const LxField<quad_su3>& conf);
+  
   /////////////////////////////////////////////////////////////////
   
   //This will calculate the six independent components of
