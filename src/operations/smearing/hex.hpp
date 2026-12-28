@@ -168,18 +168,14 @@ namespace nissa
       if(full or is_nonstandard())
 	{
 	  os<<"Hex\n";
-	  
-#define PRINT_ARG(NAME)							\
-	  if(full or NAME!=def_##NAME()) os<<" "#NAME"\t\t=\t"<<NAME<<"\n"
-	  
-	  PRINT_ARG(nlevels);
-	  PRINT_ARG(alpha1);
-	  PRINT_ARG(alpha2);
-	  PRINT_ARG(alpha3);
+
+	  // Same keys as the parser
+	  if(full or nlevels!=def_nlevels())
+	    os<<" NLevels\t=\t"<<nlevels<<"\n";
+	  if(full or alpha1!=def_alpha1() or alpha2!=def_alpha2() or alpha3!=def_alpha3())
+	    os<<" Alphas\t\t=\t{"<<alpha1<<","<<alpha2<<","<<alpha3<<"}\n";
 	}
-      
-#undef PRINT_ARG
-      
+
       return os.str();
     }
     

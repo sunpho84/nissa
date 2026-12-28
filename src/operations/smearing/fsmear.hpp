@@ -25,9 +25,9 @@ namespace nissa
     std::string get_str(const bool& full=false) const
     {
       if(pars)
-	return std::visit([](const auto& pars)
+	return std::visit([&full](const auto& pars)
       {
-	return pars.get_str();
+	return pars.get_str(full);
       },*pars);
       else
 	return {};

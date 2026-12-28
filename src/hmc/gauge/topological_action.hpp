@@ -77,7 +77,7 @@ namespace nissa
     {
       std::ostringstream os;
       
-      const char name_known[3][10]={"NONE","ORDINARY","META"};
+      const char name_known[3][10]={"None","Ordinary","Meta"};
       
       if(full or flag!=def_flag())
 	os<<"TopoPotential\t=\t"<<name_known[flag]<<"\n";

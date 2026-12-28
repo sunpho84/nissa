@@ -594,7 +594,7 @@ hyp_pars: TK_HYP {$$=new hyp_pars_t;}
         | hyp_pars nlevels {$$=$1;$$->nlevels=$2;}
         | hyp_pars alphas {
 	    $$=$1;
-	    if($2->size()!=3) CRASH("hyp alpha needs an exactly 3 long list of int");
+	    if($2->size()!=3) CRASH("hyp alpha needs an exactly 3 long list of double");
 	    $$->alpha0=(*$2)[0];
 	    $$->alpha1=(*$2)[1];
 	    $$->alpha2=(*$2)[2];
@@ -610,7 +610,7 @@ hex_pars: TK_HEX {$$=new hex_pars_t;}
         | hex_pars nlevels {$$=$1;$$->nlevels=$2;}
         | hex_pars alphas {
 	    $$=$1;
-	    if($2->size()!=3) CRASH("hex alpha needs an exactly 3 long list of int");
+	    if($2->size()!=3) CRASH("hex alpha needs an exactly 3 long list of double");
 	    $$->alpha1=(*$2)[0];
 	    $$->alpha2=(*$2)[1];
 	    $$->alpha3=(*$2)[2];
@@ -997,6 +997,7 @@ all_rects_meas: TK_MEAS_ALL_RECTS {$$=new all_rects_meas_pars_t();}
 /////////////////////////////////////////////// LIST OF INTEGERS ///////////////////////////////////////////////////
 
 int_list: internal_int_list '}' {$$=$1;}
+        | '{' '}' {$$=new std::vector<int>;}
 ;
 
 internal_int_list: '{' int_numb {$$=new std::vector<int>;$$->push_back($2);}
@@ -1006,6 +1007,7 @@ internal_int_list: '{' int_numb {$$=new std::vector<int>;$$->push_back($2);}
 /////////////////////////////////////////////// LIST OF DOUBLE ///////////////////////////////////////////////////
 
 double_list: internal_double_list '}' {$$=$1;}
+           | '{' '}' {$$=new std::vector<double>;}
 ;
 
 internal_double_list: '{' double_numb {$$=new std::vector<double>;$$->push_back($2);}
@@ -1015,6 +1017,7 @@ internal_double_list: '{' double_numb {$$=new std::vector<double>;$$->push_back(
 /////////////////////////////////////////////// LIST OF TEXT ///////////////////////////////////////////////////
 
 text_list: internal_text_list '}' {$$=$1;}
+         | '{' '}' {$$=new std::vector<std::string>;}
 ;
 
 internal_text_list: '{' text {$$=new std::vector<std::string>;$$->push_back(*$2);delete $2;}
@@ -1024,6 +1027,7 @@ internal_text_list: '{' text {$$=new std::vector<std::string>;$$->push_back(*$2)
 /////////////////////////////////////////// LIST OF PAIR OF INTEGERS ///////////////////////////////////////////////
 
 int_pair_list: internal_int_pair_list '}' {$$=$1;}
+             | '{' '}' {$$=new std::vector<std::pair<int,int> >;}
 ;
 
 internal_int_pair_list: '{' int_pair {$$=new std::vector<std::pair<int,int> >;$$->push_back(*$2);delete $2;}
