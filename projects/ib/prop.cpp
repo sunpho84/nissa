@@ -483,6 +483,8 @@ namespace nissa
     const int beta=((i%2)?1:0);
     LxField<complex> NPP("NPP");
     
+    MASTER_PRINTF("Preparing NPP for argument %lg, rounded to %d, alpha: %d, beta: %d, conj: %d\n",_i,i,alpha,beta,conj);
+    
 #define COPY_OR_CONJ(ACT)					\
     PAR(0,							\
 	  locVol,						\
@@ -516,6 +518,8 @@ namespace nissa
     
     const int alpha=((i<2)?2:3);
     const int beta=((i%2)?1:0);
+    
+    MASTER_PRINTF("Preparing NET for argument %lg, rounded to %d, alpha: %d, beta: %d, conj: %d\n",_i,i,alpha,beta,conj);
     
     /// Result to be returned
     LxField<spin1field> l("l",WITH_HALO);
