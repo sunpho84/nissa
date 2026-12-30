@@ -781,7 +781,7 @@ namespace quda_iface
 		const int nu=
 		  (mu+1)%NDIM;
 		
-		int extent=glbSize[nu];
+		int extent=locSize[nu];
 		
 		//determine how many lattice sites remain at the current level
 		for(int k=level;k>0;k--)
@@ -825,12 +825,12 @@ namespace quda_iface
 		      }
 		  }
 		
-		VERBOSITY_LV1_MASTER_PRINTF("# QUDA: MG level %d, extent of (xyzt) dim %d: %d\n",level,mu,extent);
+		VERBOSITY_LV1_MASTER_PRINTF("# QUDA: MG level %d, local extent of (xyzt) dim %d: %d\n",level,mu,extent);
 		VERBOSITY_LV1_MASTER_PRINTF("# QUDA: MG aggregation size set to: %d\n",geo_block_size_mu);
 		
 		//check that all lattice extents are even after blocking on all levels
 		if(level<nlevels-1 and (extent/geo_block_size_mu%2))
-		  CRASH("MG level %d, dim %d (xyzt) has extent %d. Block size of %d would result "
+		  CRASH("MG level %d, dim %d (xyzt) has local extent %d. Block size of %d would result "
 			"in odd extent on level %d, aborting!\n"
 			"Adjust your block sizes or parallelisation, all local lattice extents on all levels must be even!\n",
 			level,mu,extent, geo_block_size_mu,level+1);
