@@ -834,9 +834,26 @@ namespace quda_iface
 			"in odd extent on level %d, aborting!\n"
 			"Adjust your block sizes or parallelisation, all local lattice extents on all levels must be even!\n",
 			level,mu,extent, geo_block_size_mu,level+1);
-		
+
 	      }
-	    
+
+	    // Volume of the blocks of this level: QUDA, as of its develop branch of 2025, aborts the
+	    // setup unless it is even and at most 1024, a limit of its block orthogonalization
+	    // kernel, which might be relaxed in future versions, hence only a warning
+	    if(level<nlevels-1)
+	      {
+		int aggregateSize=1;
+		for(int mu=0;mu<NDIM;mu++)
+		  aggregateSize*=quda_mg_param.geo_block_size[level][mu];
+
+		if(aggregateSize%2 or aggregateSize>1024)
+		  WARNING("MG level %d has blocks of %d sites, %dx%dx%dx%d (xyzt), QUDA probably requires "
+			  "an even number of sites not larger than 1024\n",
+			  level,aggregateSize,
+			  quda_mg_param.geo_block_size[level][0],quda_mg_param.geo_block_size[level][1],
+			  quda_mg_param.geo_block_size[level][2],quda_mg_param.geo_block_size[level][3]);
+	      }
+
 	    /// Default value from: https://github.com/lattice/quda/wiki/Multigrid-Solver
 	    
 	    quda_mg_param.verbosity[level]=get_verbosity_for_quda();
