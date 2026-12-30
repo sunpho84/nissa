@@ -279,11 +279,17 @@ namespace nissa
     LxField<spincolor> phi("tuning phi",WITH_HALO);
     LxField<spincolor> phiOpp("tuning opposite phi",WITH_HALO);
     LxField<spincolor> chi("tuning chi",WITH_HALO);
-    LxField<spincolor> psi("tuning psi",WITH_HALO);
+    LxField<spincolor> psiKappa("tuning psi kappa",WITH_HALO);
+    LxField<spincolor> psiMass("tuning psi mass",WITH_HALO);
+    LxField<spincolor> psiCsw("tuning psi cSW",WITH_HALO);
     LxField<spincolor> phiSeq("tuning sequential phi",WITH_HALO);
     LxField<spincolor> source("tuning source",WITH_HALO);
     LxField<spincolor> sourceS("tuning scalar source",WITH_HALO);
+    LxField<spincolor> inserted("tuning inserted source",WITH_HALO);
     LxField<complex> density("tuning density");
+    
+    /// Derivative of phi for each of kappa, mass and cSW
+    const std::array<LxField<spincolor>*,3> psi{&psiKappa,&psiMass,&psiCsw};
     
     // Left line of each correlator: phi for opposite r, phiOpp and chi for the same r; the right
     // one is phi, but for the insertion
@@ -330,13 +336,46 @@ namespace nissa
 	fill_random_field(source,stream.getDrawer<spincolor>(),noise,t0,0);
 	VERBOSITY_LV2_MASTER_PRINTF("Tuning hit %d/%d, source time %d\n",ihit+1,nhits,t0);
 	gamma5_prod(sourceS,source);
-	invert(phi,quark,+1,source);
-	invert(phiOpp,spectator,-1,source);
-	invert(chi,spectator,-1,sourceS);
 	
-	// Sequential propagator through the vector current on the time slice of the insertion
-	time_slice_gamma_prod(sourceS,base_gamma[4],(t0+dtInsertion)%T,phi);
-	invert(phiSeq,quark,+1,sourceS);
+	// Solves with the twisted mass: phi, the sequential propagator through the vector current
+	// on the time slice of the insertion, and psi=dphi/dlambda=-D^-1*dD/dlambda*phi
+	auto solveTwisted=[&]()
+	{
+	  invert(phi,quark,+1,source);
+	  
+	  time_slice_gamma_prod(inserted,base_gamma[4],(t0+dtInsertion)%T,phi);
+	  invert(phiSeq,quark,+1,inserted);
+	  
+	  for(const TmclovTuningDeriv ideriv : {TUNING_D_KAPPA,TUNING_D_MASS,TUNING_D_CSW})
+	    {
+	      LxField<spincolor>& psiDeriv=
+		*psi[ideriv-TUNING_D_KAPPA];
+	      
+	      apply_tmclov_tuning_insertion(inserted,ideriv,quark.kappa,unitClover,phi);
+	      invert(psiDeriv,quark,+1,inserted);
+	      psiDeriv*=-1.0;
+	    }
+	};
+	
+	// Solves with the opposite twisted mass
+	auto solveOpposite=[&]()
+	{
+	  invert(phiOpp,spectator,-1,source);
+	  invert(chi,spectator,-1,sourceS);
+	};
+	
+	// The order of the two groups alternates, so that the external solver changes the sign of
+	// the twisted mass once per hit, the last hit ending with the opposite mass of the sea hits
+	if((nhits-1-ihit)%2==0)
+	  {
+	    solveTwisted();
+	    solveOpposite();
+	  }
+	else
+	  {
+	    solveOpposite();
+	    solveTwisted();
+	  }
 	
 	for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
 	  {
@@ -345,24 +384,22 @@ namespace nissa
 	    accumulate(icorr,TUNING_VALUE,1,t0);
 	  }
 	
-	// psi=dphi/dlambda=-D^-1*dD/dlambda*phi, entering on both lines for opposite r, and on one
-	// line, doubled, for the same r
+	// psi enters on both lines for opposite r, and on one line, doubled, for the same r
 	for(const TmclovTuningDeriv ideriv : {TUNING_D_KAPPA,TUNING_D_MASS,TUNING_D_CSW})
 	  {
-	    apply_tmclov_tuning_insertion(source,ideriv,quark.kappa,unitClover,phi);
-	    invert(psi,quark,+1,source);
-	    psi*=-1.0;
+	    const LxField<spincolor>& psiDeriv=
+	      *psi[ideriv-TUNING_D_KAPPA];
 	    
 	    for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
 	      if(tmclovTuningHasDerivs[icorr])
 		{
 		  density.reset();
-		  summ_the_bilinear(density,*left[icorr],sinks[icorr],psi);
+		  summ_the_bilinear(density,*left[icorr],sinks[icorr],psiDeriv);
 		  if(tmclovTuningSameR[icorr])
 		    accumulate(icorr,ideriv,2,t0);
 		  else
 		    {
-		      summ_the_bilinear(density,psi,sinks[icorr],phi);
+		      summ_the_bilinear(density,psiDeriv,sinks[icorr],phi);
 		      accumulate(icorr,ideriv,1,t0);
 		    }
 		}
