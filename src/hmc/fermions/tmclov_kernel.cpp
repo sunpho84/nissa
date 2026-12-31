@@ -22,15 +22,17 @@ namespace nissa
 				       const double cSW) :
     conf(conf),
     phases(phases),
+    unphased("twisted clover unphased links"),
     clover("twisted clover term")
   {
+    unphased=conf;
     add_backfield_without_stagphases_to_conf(conf,phases);
     clover_term(clover,cSW,conf);
   }
   
   TmclovPhasedLinks::~TmclovPhasedLinks()
   {
-    rem_backfield_without_stagphases_from_conf(conf,phases);
+    conf=unphased;
   }
   
   TmclovKernel::TmclovKernel(const TmclovPhasedLinks& links,

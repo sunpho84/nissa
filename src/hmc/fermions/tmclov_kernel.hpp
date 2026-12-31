@@ -14,6 +14,9 @@ namespace nissa
   ///
   /// The phases are added on construction and removed on destruction, so that hopping and
   /// clover terms use the same phased links as the full Dirac operator
+  ///
+  /// The links are restored from a copy: dividing the phases out again is not exact in floating
+  /// point, and would change the checksum by which the external solvers detect a new configuration
   struct TmclovPhasedLinks
   {
     /// Links, phased while the object lives
@@ -21,6 +24,9 @@ namespace nissa
     
     /// Background phases
     const EoField<quad_u1>& phases;
+    
+    /// Links without the phases, restored on destruction
+    EoField<quad_su3> unphased;
     
     /// Clover term on the phased links, independent of the twisted mass
     EoField<clover_term_t> clover;
@@ -30,7 +36,7 @@ namespace nissa
 		      const EoField<quad_u1>& phases,
 		      const double cSW);
     
-    /// Remove the phases
+    /// Restore the links without the phases
     ~TmclovPhasedLinks();
     
     TmclovPhasedLinks(const TmclovPhasedLinks&)=delete;
