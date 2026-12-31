@@ -11,8 +11,8 @@ namespace nissa
 
   /// Apply the twisted-clover heatbath on odd sites using temporarily phased links
   ///
-  /// conf is the final smeared configuration. A rational approximation without poles marks the
-  /// exact degenerate pair, generated as K_+*eta; otherwise rat is applied to K_+*K_- with the residue
+  /// conf is the final smeared configuration. rat is applied to K_+*K_- with the residue; exact
+  /// factors, without poles, go to generate_tmclov_exact_factor_pseudofermion instead
   void generate_root_tm_clov_pseudo_fermion(OddField<spincolor>& pf,
 					    EoField<quad_su3>& conf,
 					    const EoField<quad_u1>& u1b,

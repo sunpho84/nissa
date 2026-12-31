@@ -7,6 +7,7 @@
 #include "base/bench.hpp"
 #include "hmc/fermions/rootst_eoimpr_quark_force.hpp"
 #include "hmc/fermions/roottm_clov_eoimpr_quark_force.hpp"
+#include "hmc/fermions/tmclov_exact_factors.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/quark_force.hpp"
@@ -89,9 +90,13 @@ namespace nissa
 	    
 	    // Identify the factor whose solver iterations follow: its shifts set the cost
 	    const std::string determinant=
-	      factor.ratio?
-	      combine("det[(A+%lg)/(A+%lg)]",factor.shiftNum,factor.shiftDen):
-	      combine("det(A+%lg)",factor.shiftNum);
+	      factor.twisted?
+	      (factor.ratio?
+	       combine("det[A(%lg)/A(%lg)]",factor.massNum,factor.massDen):
+	       combine("det A(%lg)",factor.massNum)):
+	      (factor.ratio?
+	       combine("det[(A+%lg)/(A+%lg)]",factor.shiftNum,factor.shiftDen):
+	       combine("det(A+%lg)",factor.shiftNum));
 	    const std::string poles=
 	      (app.degree()==1)?
 	      combine("pole %lg",app.poles[0]):
@@ -107,15 +112,26 @@ namespace nissa
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
 		// The even-even clover determinant enters once per flavour
-		summ_the_roottm_clov_eoimpr_quark_force(F,
-							conf,
-							std::get<pseudofermion_t::Wilson>(pf[ifactor][ipf].field),
-							bf,
-							app,
-							q,
-							residue,
-							factor.carriesCloverDeterminant and ipf==0,
-							useMixedPrec);
+		if(is_exact_tmclov_factor(factor,q,pf[ifactor].size()))
+		  summ_the_tmclov_exact_factor_force(F,
+						     conf,
+						     std::get<pseudofermion_t::Wilson>(pf[ifactor][ipf].field),
+						     bf,
+						     factor,
+						     q,
+						     residue,
+						     factor.carriesCloverDeterminant and ipf==0,
+						     useMixedPrec);
+		else
+		  summ_the_roottm_clov_eoimpr_quark_force(F,
+		  					conf,
+		  					std::get<pseudofermion_t::Wilson>(pf[ifactor][ipf].field),
+		  					bf,
+		  					app,
+		  					q,
+		  					residue,
+		  					factor.carriesCloverDeterminant and ipf==0,
+		  					useMixedPrec);
 		break;
 	      default:
 		CRASH("unknown discretization");

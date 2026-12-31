@@ -5,7 +5,7 @@
 #include "hmc/gauge/clover_det_force.hpp"
 
 #include "geometry/geometry_eo.hpp"
-#include "hmc/backfield.hpp"
+#include "hmc/fermions/tmclov_kernel.hpp"
 #include "new_types/su3_op.hpp"
 #include "operations/su3_paths/clover_term.hpp"
 #include "threads/threads.hpp"
@@ -351,17 +351,13 @@ namespace nissa
   {
     if(q.cSW!=0)
       {
-        add_backfield_without_stagphases_to_conf(conf,phase);
-        EoField<clover_term_t> clover("determinant force clover");
-        clover_term(clover,q.cSW,conf);
-        EvnField<inv_clover_term_t> inverse("determinant force even inverse");
-        invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
+        const TmclovPhasedLinks links(conf,phase,q.cSW);
+        const TmclovKernel kernel(links,q,q.mass);
         
         EoField<clover_term_t> gradient("clover determinant gradient");
         gradient.reset();
-        add_clover_determinant_gradient(gradient,inverse,q.deg/2.0);
+        add_clover_determinant_gradient(gradient,kernel.inverse,q.deg/2.0);
         add_clover_gradient_force(force,conf,phase,gradient,q.cSW);
-        rem_backfield_without_stagphases_from_conf(conf,phase);
       }
   }
 }

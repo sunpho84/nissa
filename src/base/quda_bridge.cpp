@@ -1017,11 +1017,13 @@ namespace quda_iface
 	if(quda_mg_preconditioner!=nullptr)
 	  destroyMultigridQuda(quda_mg_preconditioner);
 	
+	const double setupTime=
+	  take_time();
 	quda_mg_preconditioner=newMultigridQuda(&quda_mg_param);
 	
 	takeNoteIfHasCreatedEigenvectors();
 	
-	MASTER_PRINTF("mg setup done!\n");
+	MASTER_PRINTF("mg setup done in %lg s\n",take_time()-setupTime);
 	
 	setup_valid=true;
 	operator_changed=false;
@@ -1069,7 +1071,10 @@ namespace quda_iface
 	  else
 	    takeNoteIfHasCreatedEigenvectors();
 	  
+	  const double updateTime=
+	    take_time();
 	  updateMultigridQuda(quda_mg_preconditioner,&quda_mg_param);
+	  MASTER_PRINTF("QUDA multigrid updated in %lg s\n",take_time()-updateTime);
 	  fresh=false;
 	  
 	  quda_mg_param.preserve_deflation=stored_preserve_deflation;

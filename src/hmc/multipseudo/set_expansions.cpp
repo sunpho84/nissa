@@ -8,6 +8,7 @@
 
 #include "dirac_operators/stD/dirac_operator_stD.hpp"
 #include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
+#include "hmc/fermions/tmclov_kernel.hpp"
 #include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "hmc/hmc.hpp"
@@ -31,7 +32,6 @@ namespace nissa
   {
     pseudofermion_t in(quark.discretiz);
     pseudofermion_t temp1(quark.discretiz);
-    pseudofermion_t temp2(quark.discretiz); //not used for stag...
     pseudofermion_t out(quark.discretiz);
     
     //generate the random field
@@ -43,22 +43,19 @@ namespace nissa
       in.normalize();
     VERBOSITY_LV3_MASTER_PRINTF("Init norm: %lg\n",init_norm);
     
-    //prepare the ingredients
+    // The twisted-clover Schur operator is built on the phased links
+    std::optional<TmclovPhasedLinks> tmclovLinks;
+    std::optional<TmclovKernel> kernel;
     if(ferm_discretiz::is_stag(quark.discretiz))
       add_backfield_with_stagphases_to_conf(eo_conf,backfield);
     else
-      add_backfield_without_stagphases_to_conf(eo_conf,backfield);
-    
-    // The clover term and its even inverse are built on the phased links, as in the Schur operator
-    std::optional<EoField<clover_term_t>> clover;
-    std::optional<EvnField<inv_clover_term_t>> invCl_evn;
-    if(ferm_discretiz::include_clover(quark.discretiz))
-      {
-	clover.emplace("max eigenvalue clover");
-	clover_term(*clover,quark.cSW,eo_conf);
-	invCl_evn.emplace("max eigenvalue even inverse");
-	invert_twisted_clover_term(*invCl_evn,quark.mass,quark.kappa,clover->evenPart);
-      }
+      if(quark.discretiz==ferm_discretiz::ROOT_TM_CLOV)
+	{
+	  tmclovLinks.emplace(eo_conf,backfield,quark.cSW);
+	  kernel.emplace(*tmclovLinks,quark,quark.mass);
+	}
+      else
+	CRASH("not supported yet");
     
     //apply the vector niter times normalizing at each iter
     int iter=0;
@@ -68,7 +65,6 @@ namespace nissa
     double eig_max=0;
     do
       {
-	AnisDopPars noAnis{};
 	switch(quark.discretiz)
 	  {
 	  case ferm_discretiz::ROOT_STAG:
@@ -79,16 +75,7 @@ namespace nissa
                             std::get<pseudofermion_t::Stag>(in.field));
 	    break;
 	  case ferm_discretiz::ROOT_TM_CLOV:
-            tmclovDkern_eoprec_square_eos(std::get<pseudofermion_t::Wilson>(out.field),
-                                         std::get<pseudofermion_t::Wilson>(temp1.field),
-                                         std::get<pseudofermion_t::Wilson>(temp2.field).castFieldCoverage<EVEN_SITES>(),
-                                         eo_conf,
-                                         quark.kappa,
-                                         noAnis,
-                                         clover->oddPart,
-                                         *invCl_evn,
-                                         quark.mass,
-                                         std::get<pseudofermion_t::Wilson>(in.field));
+	    kernel->applySquare(std::get<pseudofermion_t::Wilson>(out.field),std::get<pseudofermion_t::Wilson>(in.field));
 	    break;
 	  default:
 	    CRASH("not supported yet");
@@ -108,7 +95,10 @@ namespace nissa
     if(ferm_discretiz::is_stag(quark.discretiz))
       rem_backfield_with_stagphases_from_conf(eo_conf,backfield);
     else
-      rem_backfield_without_stagphases_from_conf(eo_conf,backfield);
+      {
+	kernel.reset();
+	tmclovLinks.reset();
+      }
     
     //assume a 10% excess
     eig_max*=1.1;
@@ -275,10 +265,14 @@ namespace nissa
         const bool plainFactor=
           factor.shiftNum==0 and not factor.ratio;
         
-        if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV and q.deg==2 and evol_pars.npseudo_fs[iflav]==1 and plainFactor)
+        if(factor.twisted and evol_pars.npseudo_fs[iflav]!=1)
+          CRASH("Twisted-mass Hasenbusch factors of quark %s need one pseudofermion, the rooted case is not implemented",q.name.c_str());
+        
+        // Exact factors are solved at their own twisted masses, without rational approximations
+        if(is_exact_tmclov_factor(factor,q,evol_pars.npseudo_fs[iflav]))
           {
-            // K_+ provides the heatbath square root directly, without a rational fit
-            // Action and force use the exact inverse, represented by one unit-weight zero pole
+            // The trivial approximations stored in their place keep the records of the configurations:
+            // x^(1/2) without poles for the heatbath, and the unit-weight zero pole of x^-1 for action and force
             for(int i=0;i<nappr_per_quark;i++)
               {
                 appr[i]=rat_approx_t{};
@@ -296,7 +290,7 @@ namespace nissa
                 snprintf(appr[i].name,sizeof(appr[i].name),"x^(%d/%d)",appr[i].num,appr[i].den);
               }
             
-            VERBOSITY_LV1_MASTER_PRINTF("Exact twisted-clover pair: native heatbath and single-pole solver, no rational fit\n");
+            VERBOSITY_LV1_MASTER_PRINTF("Exact twisted-clover factor: no rational fit\n");
           }
         else
           {

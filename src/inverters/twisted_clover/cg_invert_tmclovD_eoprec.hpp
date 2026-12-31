@@ -20,6 +20,30 @@ namespace nissa
 			     const double& targResidue,
 			     const LxField<spincolor>& source_lx,
 			     const bool useMixedPrec=false);
+  
+  /// Whether the multigrid of an external solver is available for the twisted mass
+  bool tmclov_multigrid_available(const double& mass);
+  
+  /// Solve K_+ on odd sites with one solve of the full operator, if the multigrid is available
+  /// for the mass, returning whether it was; the source can be the solution
+  bool inv_tmclovDkern_eoprec_with_multigrid(OddField<spincolor>& sol,
+					     const EoField<quad_su3>& conf,
+					     const double& kappa,
+					     const double& cSW,
+					     const double& mass,
+					     const double& residue,
+					     const OddField<spincolor>& source);
+  
+  /// Solve K_+*K_- on odd sites with two solves of the full operator, at the mass and at its
+  /// opposite, when the multigrid of an external solver is available for the mass, returning
+  /// whether it was
+  bool inv_tmclovDkern_eoprec_square_with_multigrid(OddField<spincolor>& sol,
+						    const EoField<quad_su3>& conf,
+						    const double& kappa,
+						    const double& cSW,
+						    const double& mass,
+						    const double& residue,
+						    const OddField<spincolor>& source);
 }
 
 #endif

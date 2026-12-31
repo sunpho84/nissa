@@ -4,7 +4,7 @@
 
 #include "hmc/gauge/clover_det_action.hpp"
 
-#include "hmc/backfield.hpp"
+#include "hmc/fermions/tmclov_kernel.hpp"
 #include "geometry/geometry_eo.hpp"
 #include "operations/su3_paths/clover_term.hpp"
 
@@ -87,9 +87,7 @@ namespace nissa
         if(q.discretiz==ferm_discretiz::ROOT_TM_CLOV and q.cSW!=0)
           {
             // Use the phased links of this flavour, as in its Schur operator
-            add_backfield_without_stagphases_to_conf(conf,phases[flavour]);
-            EoField<clover_term_t> clover("clover determinant");
-            clover_term(clover,q.cSW,conf);
+            const TmclovPhasedLinks links(conf,phases[flavour],q.cSW);
             
             // Free-field value of the local log determinant of the pair, |1/(2*kappa)+i*mass|^2 per component
             const double baseline=
@@ -100,7 +98,7 @@ namespace nissa
                 CAPTURE(baseline,
                         mass=q.mass,
                         kappa=q.kappa,
-                        evenClover=clover.evenPart.getReadable(),
+                        evenClover=links.clover.evenPart.getReadable(),
                         TO_WRITE(localAction)),
                 site,
                 {
@@ -122,7 +120,6 @@ namespace nissa
             action+=q.deg/2.0*flavourAction;
             if(flavourActions)
               (*flavourActions)[flavour]=q.deg/2.0*flavourAction;
-            rem_backfield_without_stagphases_from_conf(conf,phases[flavour]);
           }
       }
     

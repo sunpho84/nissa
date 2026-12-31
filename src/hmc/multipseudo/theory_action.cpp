@@ -8,10 +8,11 @@
 #include "hmc/gauge/topological_action.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_action.hpp"
+#include "hmc/fermions/tmclov_exact_factors.hpp"
+#include "hmc/fermions/tmclov_kernel.hpp"
 #include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/theory_action.hpp"
 #include "geometry/geometry_eo.hpp"
-#include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
 #include "linalgs/linalgs.hpp"
 #include "operations/su3_paths/clover_term.hpp"
@@ -30,16 +31,12 @@ namespace nissa
   {
     OddField<spincolor> chi("chi");
     
-    // Build the Schur operator on the same phased links used by the heatbath
-    add_backfield_without_stagphases_to_conf(conf,u1b);
-    EoField<clover_term_t> clover("action clover");
-    clover_term(clover,q.cSW,conf);
-    EvnField<inv_clover_term_t> inverse("action even inverse");
-    invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
-    
-    // A=K_+*K_-: the action is phi^dagger*R(A)*phi
-    summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm(chi,conf,q.kappa,clover.oddPart,inverse,q.mass,rat,1000000,residue,pf);
-    rem_backfield_without_stagphases_from_conf(conf,u1b);
+    // A=K_+*K_-: the action is phi^dagger*R(A)*phi, on the phased links of the heatbath
+    {
+      const TmclovPhasedLinks links(conf,u1b,q.cSW);
+      const TmclovKernel kernel(links,q,q.mass);
+      kernel.applyRational(chi,rat,residue,pf);
+    }
     
     const double action=
       chi.realPartOfScalarProdWith(pf);
@@ -105,12 +102,15 @@ namespace nissa
 		flav_action=compute_root_st_action(eo_conf,u1b[ifl],r,res,std::get<pseudofermion_t::Stag>(p.field));
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
-		flav_action=compute_root_tm_clov_action(eo_conf,
-		                                        u1b[ifl],
-		                                        r,
-		                                        q,
-		                                        res,
-		                                        std::get<pseudofermion_t::Wilson>(p.field));
+		if(is_exact_tmclov_factor(factors[ifactor],q,pf[ifactor].size()))
+		  flav_action=compute_tmclov_exact_factor_action(eo_conf,u1b[ifl],factors[ifactor],q,res,std::get<pseudofermion_t::Wilson>(p.field));
+		else
+		  flav_action=compute_root_tm_clov_action(eo_conf,
+		                                          u1b[ifl],
+		                                          r,
+		                                          q,
+		                                          res,
+		                                          std::get<pseudofermion_t::Wilson>(p.field));
 		break;
 	      default:
 		flav_action=0;

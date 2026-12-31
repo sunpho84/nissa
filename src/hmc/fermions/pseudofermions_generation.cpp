@@ -3,13 +3,12 @@
 #endif
 
 #include "hmc/hmc.hpp"
+#include "hmc/fermions/tmclov_exact_factors.hpp"
+#include "hmc/fermions/tmclov_kernel.hpp"
 #include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/multipseudo/multipseudo_rhmc_step.hpp"
 #include "inverters/staggered/cgm_invert_stD2ee_m2.hpp"
-#include "inverters/twisted_clover/cgm_invert_tmclovDkern_eoprec_square.hpp"
 #include "new_types/su3.hpp"
-#include "operations/su3_paths/clover_term.hpp"
-#include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
 #include "pseudofermions_generation.hpp"
 
 namespace nissa
@@ -38,28 +37,13 @@ namespace nissa
 					    const quark_content_t& q,
 					    const OddField<spincolor>& eta)
   {
-    const bool exactPair=
-      (rat.degree()==0);
+    if(rat.degree()==0)
+      CRASH("Twisted-clover heatbath of an exact factor needs generate_tmclov_exact_factor_pseudofermion");
     
-    if(exactPair and (rat.den==0 or 2*rat.num!=rat.den))
-      CRASH("Twisted-clover exact heatbath requires the square-root exponent, received x^(%d/%d)",rat.num,rat.den);
-    
-    // Use the same phased links for hopping and clover as the full Dirac operator
-    add_backfield_without_stagphases_to_conf(conf,u1b);
-    EoField<clover_term_t> clover("heatbath clover");
-    clover_term(clover,q.cSW,conf);
-    EvnField<inv_clover_term_t> inverse("heatbath even inverse");
-    invert_twisted_clover_term(inverse,q.mass,q.kappa,clover.evenPart);
-    EvnField<spincolor> temporary("heatbath even temporary",WITH_HALO);
-    const AnisDopPars isotropic{};
-    
-    // A=K_+*K_-: for the exact pair phi=K_+*eta gives phi^dagger*A^-1*phi=eta^dagger*eta, otherwise phi=R(A)*eta
-    if(exactPair)
-      tmclovDkern_eoprec_eos(pf,temporary,conf,q.kappa,isotropic,clover.oddPart,inverse,false,q.mass,eta);
-    else
-      summ_src_and_all_inv_tmclovDkern_eoprec_square_cgm(pf,conf,q.kappa,clover.oddPart,inverse,q.mass,rat,10000000,residue,eta);
-    
-    rem_backfield_without_stagphases_from_conf(conf,u1b);
+    // phi=R(A)*eta, on the same phased links as the full Dirac operator
+    const TmclovPhasedLinks links(conf,u1b,q.cSW);
+    const TmclovKernel kernel(links,q,q.mass);
+    kernel.applyRational(pf,rat,residue,eta);
   }
   
   // Generate the psewudoferimions in the root stag case
@@ -144,8 +128,23 @@ namespace nissa
 	  {
 	    VERBOSITY_LV1_MASTER_PRINTF("Generating pseudofermion %zu/%zu for factor %zu/%zu of flavour %d/%d\n",
 					ipf+1,pf[ifactor].size(),ifactor+1,factors.size(),iflav+1,theory_pars.nflavs());
-	    const double pf_action_flav=
-	      generate_pseudo_fermion(pf[ifactor][ipf],conf,theory_pars.backfield[iflav],rat_appr[nappr_per_quark*ifactor+RAT_APPR_PF_GEN],simul_pars.pf_action_residue,q);
+	    double pf_action_flav;
+	    if(is_exact_tmclov_factor(factors[ifactor],q,pf[ifactor].size()))
+	      {
+		pseudofermion_t eta(q.discretiz);
+		eta.fill();
+		generate_tmclov_exact_factor_pseudofermion(std::get<pseudofermion_t::Wilson>(pf[ifactor][ipf].field),
+							     conf,
+							     theory_pars.backfield[iflav],
+							     factors[ifactor],
+							     q,
+							     simul_pars.pf_action_residue,
+							     std::get<pseudofermion_t::Wilson>(eta.field));
+		pf_action_flav=eta.norm2();
+	      }
+	    else
+	      pf_action_flav=
+		generate_pseudo_fermion(pf[ifactor][ipf],conf,theory_pars.backfield[iflav],rat_appr[nappr_per_quark*ifactor+RAT_APPR_PF_GEN],simul_pars.pf_action_residue,q);
 	    pf_action+=pf_action_flav;
 	    if(factorActions)
 	      (*factorActions)[ifactor]+=pf_action_flav;

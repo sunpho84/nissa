@@ -14,11 +14,13 @@
 # include "base/DDalphaAMG_bridge.hpp"
 #endif
 
+#include "base/multiGridParams.hpp"
 #include "dirac_operators/tmclovD_eoprec/dirac_operator_tmclovD_eoprec.hpp"
 #include "dirac_operators/tmclovQ/dirac_operator_tmclovQ.hpp"
 #include "geometry/geometry_eo.hpp"
 #include "geometry/geometry_mix.hpp"
 #include "inverters/templates/cg_reliable_invert_template.hpp"
+#include "inverters/twisted_clover/cg_invert_tmclovD_eoprec.hpp"
 #include "inverters/twisted_mass/cg_invert_tmD_eoprec.hpp"
 #include "new_types/su3_op.hpp"
 #include "operations/su3_paths/clover_term.hpp"
@@ -170,6 +172,81 @@ namespace nissa
     // const double real_residue=check_res.norm2();
     // if(real_residue>residue*1.1)
     //   WARNING("preconditioned tmclovD solver, asked for residual: %lg, obtained %lg\n\n",residue,real_residue);
+  }
+  
+  bool tmclov_multigrid_available(const double& mass)
+  {
+#ifdef USE_QUDA
+    return use_quda and multiGrid::checkIfMultiGridAvailableAndRequired(mass);
+#else
+    return false;
+#endif
+  }
+  
+  bool inv_tmclovDkern_eoprec_with_multigrid(OddField<spincolor>& sol,
+					     const EoField<quad_su3>& conf,
+					     const double& kappa,
+					     const double& cSW,
+					     const double& mass,
+					     const double& residue,
+					     const OddField<spincolor>& source)
+  {
+    if(not tmclov_multigrid_available(mass))
+      return false;
+    
+    // The clover term of the residue check needs the edges
+    LxField<quad_su3> conf_lx("conf_lx",WITH_HALO_EDGES);
+    paste_eo_parts_into_lx_vector(conf_lx,conf);
+    
+    // With the source (0,gamma5*v), the odd part of the solution of the full operator is
+    // K_+^-1*v, see Eqs. 8-10 of the native solver
+    EoField<spincolor> source_eos("source_eos",WITH_HALO);
+    source_eos.evenPart.reset();
+    OddField<spincolor>& oddSource=
+      source_eos.oddPart;
+    PAR(0,locVolh,
+	CAPTURE(TO_WRITE(oddSource),
+		TO_READ(source)),
+	iEo,
+	{
+	  for(int id=0;id<NDIRAC/2;id++)
+	    for(int ic=0;ic<NCOL;ic++)
+	      for(int ri=0;ri<2;ri++)
+		{
+		  oddSource[iEo][id][ic][ri]=+source[iEo][id][ic][ri];
+		  oddSource[iEo][id+NDIRAC/2][ic][ri]=-source[iEo][id+NDIRAC/2][ic][ri];
+		}
+	});
+    
+    LxField<spincolor> source_lx("source_lx",WITH_HALO);
+    paste_eo_parts_into_lx_vector(source_lx,source_eos);
+    
+    LxField<spincolor> solution_lx("solution_lx",WITH_HALO);
+    inv_tmclovD_cg_eoprec(solution_lx,std::nullopt,conf_lx,kappa,AnisDopPars{},cSW,mass,1000000,residue,source_lx);
+    
+    EoField<spincolor> solution_eos("solution_eos",WITH_HALO);
+    split_lx_vector_into_eo_parts(solution_eos,solution_lx);
+    sol=solution_eos.oddPart;
+    
+    return true;
+  }
+  
+  bool inv_tmclovDkern_eoprec_square_with_multigrid(OddField<spincolor>& sol,
+						    const EoField<quad_su3>& conf,
+						    const double& kappa,
+						    const double& cSW,
+						    const double& mass,
+						    const double& residue,
+						    const OddField<spincolor>& source)
+  {
+    if(not tmclov_multigrid_available(mass))
+      return false;
+    
+    // K_- is K_+ at -mass, and (K_+*K_-)^-1=K_-^-1*K_+^-1
+    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,mass,residue,source);
+    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,-mass,residue,sol);
+    
+    return true;
   }
   
   void inv_tmclovD_cg_eoprec(LxField<spincolor>& solution_lx,

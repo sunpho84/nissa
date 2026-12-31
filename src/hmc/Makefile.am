@@ -5,6 +5,8 @@ __top_builddir__lib_libnissa_a_SOURCES+= \
 	%D%/theory_pars.cpp \
 	%D%/fermions/rootst_eoimpr_quark_force.cpp \
 	%D%/fermions/roottm_clov_eoimpr_quark_force.cpp \
+	%D%/fermions/tmclov_exact_factors.cpp \
+	%D%/fermions/tmclov_kernel.cpp \
 	%D%/fermions/pseudofermions_generation.cpp \
 	%D%/gauge/clover_det_action.cpp \
 	%D%/gauge/clover_det_force.cpp \
@@ -33,6 +35,8 @@ include_HEADERS+= \
 	%D%/theory_pars.hpp \
 	%D%/fermions/rootst_eoimpr_quark_force.hpp \
 	%D%/fermions/roottm_clov_eoimpr_quark_force.hpp \
+	%D%/fermions/tmclov_exact_factors.hpp \
+	%D%/fermions/tmclov_kernel.hpp \
 	%D%/fermions/pseudofermions_generation.hpp \
 	%D%/gauge/clover_det_action.hpp \
 	%D%/gauge/clover_det_force.hpp \

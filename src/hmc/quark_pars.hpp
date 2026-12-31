@@ -152,6 +152,9 @@ namespace nissa
     /// Integrator timescale of each determinant factor, from the lightest, zero being the outermost
     std::vector<int> timescales;
     
+    /// Whether the Hasenbusch masses are twisted masses of the Schur operator, instead of shifts
+    int twisted_hasenbusch;
+    
     std::string def_name() const
     {
       return "quark";
@@ -202,6 +205,11 @@ namespace nissa
       return 0;
     }
     
+    int def_twisted_hasenbusch() const
+    {
+      return 0;
+    }
+    
     
     int master_fprintf(FILE *fout,
 		       const int& full) const
@@ -241,6 +249,9 @@ namespace nissa
       if(full or not timescales.empty())
 	printList("Timescales",timescales);
       
+      if(full or twisted_hasenbusch!=def_twisted_hasenbusch())
+	os<<" TwistedMassHasenbusch\t=\t"<<twisted_hasenbusch<<"\n";
+      
       return os.str();
     }
     
@@ -257,7 +268,8 @@ namespace nissa
 	im_pot!=def_im_pot() or
 	charge!=def_charge() or
 	not hasenbusch_masses.empty() or
-	not timescales.empty();
+	not timescales.empty() or
+	twisted_hasenbusch!=def_twisted_hasenbusch();
     }
     
     quark_content_t() :
@@ -269,7 +281,8 @@ namespace nissa
       cSW(def_cSW()),
       re_pot(def_re_pot()),
       im_pot(def_im_pot()),
-      charge(def_charge())
+      charge(def_charge()),
+      twisted_hasenbusch(def_twisted_hasenbusch())
     {
     }
   };

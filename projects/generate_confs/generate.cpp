@@ -333,7 +333,12 @@ void init_simulation(char *path)
   
   //init the program in "evolution" or "analysis" mode
   if(drv->run_mode==driver_t::EVOLUTION_MODE)
-    init_program_to_run(drv->conf_pars.start_cond);
+    {
+#ifdef USE_EXTERNAL_SOLVER
+      export_conf::setupTag="evolution";
+#endif
+      init_program_to_run(drv->conf_pars.start_cond);
+    }
   else
     init_program_to_analyze();
   
