@@ -112,6 +112,17 @@ namespace nissa
 #undef PROVIDE_ALIAS
     
     EXTERN_MULTIGRID bool setup_valid INIT_TO(false);
+    
+    /// The configuration changed after the setup, within the family named by
+    /// export_conf::setupTag: the null vectors are kept, and only refined
+    EXTERN_MULTIGRID bool operator_changed INIT_TO(false);
+    
+    /// Iterations refining the null vectors of each level when updating the setup
+    EXTERN_MULTIGRID int setup_maxiter_refresh[MAX_MG_LEVELS];
+    
+    /// Updates of the setup on a changed configuration before a new setup, negative for no limit
+    EXTERN_MULTIGRID int max_setup_updates INIT_TO(-1);
+    
     EXTERN_MULTIGRID double setup_refresh_tol INIT_TO(1e3);
     EXTERN_MULTIGRID int use_multiGrid INIT_TO(1);
     EXTERN_MULTIGRID int use_deflated_solver INIT_TO(0);

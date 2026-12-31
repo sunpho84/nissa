@@ -90,6 +90,17 @@ namespace nissa
 	  os<<"th["<<mu<<"]"<<theta[mu];
 	export_conf::confTag=os.str();
 	export_conf::relyOnTag=true;
+	
+	// Charges and boundary phases change the operator of the same gauge configuration: within
+	// the same bins the multigrid keeps its null vectors, a different bin redoing the setup
+	std::ostringstream setupOs;
+	setupOs<<conf_path;
+	if(mgSetupChargeBin>0)
+	  setupOs<<"ch"<<std::lround(charge/mgSetupChargeBin);
+	if(mgSetupThetaBin>0)
+	  for(int mu=0;mu<NDIM;mu++)
+	    setupOs<<"th["<<mu<<"]"<<std::lround(theta[mu]/mgSetupThetaBin);
+	export_conf::setupTag=setupOs.str();
 #endif
 	
 	const LxField<quad_su3>* conf=get_updated_conf(charge,theta,*glb_conf);

@@ -64,6 +64,12 @@ namespace nissa
   
   inline int nMaxTrials{3};
   
+  /// Width of the charge bins sharing a multigrid setup, 0 sharing it among all charges
+  inline double mgSetupChargeBin{0};
+  
+  /// Width of the boundary-phase bins sharing a multigrid setup, 0 sharing it among all phases
+  inline double mgSetupThetaBin{0};
+  
   //convention on gospel
   const int follow_chris=0,follow_nazario=1;
   

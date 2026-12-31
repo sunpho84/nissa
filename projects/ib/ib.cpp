@@ -25,6 +25,8 @@ void init_simulation(int narg,char **arg)
   getExternalPar(anisWilsonTerm,"ANIS_WILSON_TERM","Make the Wilson term anistropic");
   getExternalPar(runningFile.updateTime,"RUNNING_UPDATE_TIME","Time between running file update");
   getExternalPar(anisotropicFermionicAction,"ANISOTROPIC_FERMIONIC_ACTION","Anisotropic fermionic action");
+  getExternalPar(mgSetupChargeBin,"MG_SETUP_CHARGE_BIN","Width of the charge bins sharing a multigrid setup");
+  getExternalPar(mgSetupThetaBin,"MG_SETUP_THETA_BIN","Width of the boundary-phase bins sharing a multigrid setup");
   
   if(autoretuneKappaWithAnis and not anisWilsonTerm)
     MASTER_PRINTF("WARNING it is inconsistent to set ANIS_KAPPA_AUTORETUNE=1 and not set ANIS_WILSON_TERM=0");

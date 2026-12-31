@@ -980,14 +980,36 @@ namespace quda_iface
       }
   }
   
-  /// Setup the multigrid
-  void setup_quda_multigrid()
+  /// Setup the multigrid, or update it if the operator changed, returning whether the setup was
+  /// built from scratch, rather than updated, for the current operator
+  bool setup_quda_multigrid()
   {
+    /// Whether no update happened since the last setup
+    static bool fresh=false;
+    
     static double storedMu=0;
     static double storedKappa=0;
     static double storedCloverCoeff=0;
     
+    /// Updates on a changed configuration since the last setup
+    static int nSetupUpdates=0;
+    
     bool& setup_valid=multiGrid::setup_valid;
+    bool& operator_changed=multiGrid::operator_changed;
+    
+    const int& max_setup_updates=
+      multiGrid::max_setup_updates;
+    if(setup_valid and operator_changed and max_setup_updates>=0 and nSetupUpdates>=max_setup_updates)
+      {
+	MASTER_PRINTF("QUDA multigrid updated on %d configurations, limit %d, redoing the setup\n",nSetupUpdates,max_setup_updates);
+	setup_valid=false;
+      }
+    
+    const bool paramsChanged=
+      storedMu!=inv_param.mu or
+      storedKappa!=inv_param.kappa or
+      storedCloverCoeff!=inv_param.clover_coeff;
+    
     if(not setup_valid)
       {
 	MASTER_PRINTF("QUDA multigrid setup not valid\n");
@@ -1002,18 +1024,20 @@ namespace quda_iface
 	MASTER_PRINTF("mg setup done!\n");
 	
 	setup_valid=true;
+	operator_changed=false;
+	nSetupUpdates=0;
+	fresh=true;
       }
     else
-      if(storedMu!=inv_param.mu or
-	 storedKappa!=inv_param.kappa or
-	 storedCloverCoeff!=inv_param.clover_coeff)
+      if(operator_changed or paramsChanged)
 	{
 	  const int& nlevels=
 	    multiGrid::nlevels;
 	  const double& setup_refresh_tol=
 	    multiGrid::setup_refresh_tol;
 	  
-	  /// Check if tolerance is satisfied, such that only the coarsest level is adjusted
+	  // A parameter change within the tolerance, the sign of mu being irrelevant, only
+	  // recomputes the coarse operators, keeping also the deflation space
 	  const bool tolSatisfiedMu=
 	    fabs(fabs(storedMu/(inv_param.mu+1e-300))-1)<setup_refresh_tol;
 	  const bool tolSatisfiedKappa=
@@ -1021,42 +1045,38 @@ namespace quda_iface
 	  const bool tolSatisfiedCsw=
 	    fabs(storedCloverCoeff/(inv_param.clover_coeff+1e-300)-1)<setup_refresh_tol;
 	  
-	  const bool tolSatisfied=
-	    (fabs(storedMu/(inv_param.mu+1e-300)-1)<setup_refresh_tol) and
-	    (fabs(storedKappa/(inv_param.kappa+1e-300)-1)<setup_refresh_tol) and
-	    (fabs(storedCloverCoeff/(inv_param.clover_coeff+1e-300)-1)<setup_refresh_tol);
-	  MASTER_PRINTF("Tolerance to avoid deep update on csw, mu and kappa change is %lg satisfied: %d\n",setup_refresh_tol,tolSatisfied);
+	  const bool onlyCoarse=
+	    not operator_changed and
+	    tolSatisfiedMu and
+	    tolSatisfiedKappa and
+	    tolSatisfiedCsw;
 	  
-	  int stored_setup_maxiter_refresh[QUDA_MAX_MG_LEVEL];
-	  QudaBoolean stored_preserve_deflation;
+	  if(operator_changed)
+	    MASTER_PRINTF("Configuration changed, updating the multigrid on %d configurations so far\n",nSetupUpdates+1);
+	  else
+	    MASTER_PRINTF("Tolerance to avoid deep update on csw, mu and kappa change is %lg satisfied: %d\n",setup_refresh_tol,onlyCoarse);
 	  
-	  /// Access the quda_mg_param.setup_maxiter_refresh for the asked level
-	  auto iR=
-	    [](const int& level)->int&
-	    {
-	      return quda_mg_param.setup_maxiter_refresh[level];
-	    };
+	  const QudaBoolean stored_preserve_deflation=
+	    quda_mg_param.preserve_deflation;
 	  
-	  /// Store the parameters, and possibly set it to zero
+	  // Refine the null vectors as asked, or not at all
 	  for(int level=0;level<nlevels-1;level++)
-	    {
-	      stored_setup_maxiter_refresh[level]=iR(level);
-	      stored_preserve_deflation=quda_mg_param.preserve_deflation;
-	      if(tolSatisfied)
-		{
-		  iR(level)=0;
-		  quda_mg_param.preserve_deflation=QUDA_BOOLEAN_TRUE;
-		}
-	      else
-		takeNoteIfHasCreatedEigenvectors();
-	    }
+	    quda_mg_param.setup_maxiter_refresh[level]=
+	      onlyCoarse?0:multiGrid::setup_maxiter_refresh[level];
+	  
+	  if(onlyCoarse)
+	    quda_mg_param.preserve_deflation=QUDA_BOOLEAN_TRUE;
+	  else
+	    takeNoteIfHasCreatedEigenvectors();
 	  
 	  updateMultigridQuda(quda_mg_preconditioner,&quda_mg_param);
+	  fresh=false;
 	  
-	  /// Restore them no matter what
-	  for(int level=0;level<nlevels-1;level++)
-	    iR(level)=stored_setup_maxiter_refresh[level];
 	  quda_mg_param.preserve_deflation=stored_preserve_deflation;
+	  
+	  if(operator_changed)
+	    nSetupUpdates++;
+	  operator_changed=false;
 	}
       else
 	MASTER_PRINTF("No need to update the multigrid\n");
@@ -1066,6 +1086,8 @@ namespace quda_iface
     storedMu=inv_param.mu;
     storedKappa=inv_param.kappa;
     storedCloverCoeff=inv_param.clover_coeff;
+    
+    return fresh;
   }
   
   void sanfoPrint(QudaMultigridParam& i)
@@ -1319,6 +1341,38 @@ namespace quda_iface
   
 #undef PROVIDE_MAYBE_PRINT2
   
+  /// First entry of a QUDA solver output, an array or a scalar depending on the QUDA version
+  template <typename T>
+  double firstEntry(const T& x)
+  {
+    if constexpr(std::is_array_v<T>)
+      return x[0];
+    else
+      return x;
+  }
+  
+  /// Solve with the current parameters, returning whether the true residue is within the
+  /// tolerance of the residue check, and the iterations did not run out
+  bool invertAndCheck(const double& residue)
+  {
+    const double solution_time=take_time();
+    invertQuda(spincolor_out,spincolor_in,&inv_param);
+    MASTER_PRINTF("Solution time: %lg s\n",take_time()-solution_time);
+    
+    // The true residue is relative to the source norm, nissa's residue is its square
+    const double trueResidue=
+      firstEntry(inv_param.true_res);
+    const bool converged=
+      inv_param.iter<inv_param.maxiter and
+      sqr(trueResidue)<=residue*pow(10,inversion_residue_threshold_odg);
+    
+    if(not converged)
+      MASTER_PRINTF("QUDA did not converge: %d iterations of %d, true residue squared %lg, target %lg\n",
+		    inv_param.iter,inv_param.maxiter,sqr(trueResidue),residue);
+    
+    return converged;
+  }
+  
   bool solve_tmD(LxField<spincolor>& sol,
 		 const LxField<quad_su3>& conf,
 		 const double& kappa,
@@ -1366,18 +1420,27 @@ namespace quda_iface
       }
 #endif
     
-    if(multiGrid::checkIfMultiGridAvailableAndRequired(mu))
-      setup_quda_multigrid();
+    const bool useMultiGrid=
+      multiGrid::checkIfMultiGridAvailableAndRequired(mu);
+    const bool freshSetup=
+      useMultiGrid and setup_quda_multigrid();
     
     const double remap_in_time=take_time();
     remap_nissa_to_quda(spincolor_in,source);
     MASTER_PRINTF("time to remap rhs to quda: %lg s\n",take_time()-remap_in_time);
     
-    {
-      const double solution_time=take_time();
-      invertQuda(spincolor_out,spincolor_in,&inv_param);
-      MASTER_PRINTF("Solution time: %lg s\n",take_time()-solution_time);
-    }
+    bool converged=
+      invertAndCheck(residue);
+    
+    // A setup updated from another operator might not fit the current one, try a new one
+    if(not converged and useMultiGrid and not freshSetup)
+      {
+	MASTER_PRINTF("Redoing the QUDA multigrid setup and solving again\n");
+	multiGrid::setup_valid=false;
+	setup_quda_multigrid();
+	converged=
+	  invertAndCheck(residue);
+      }
     
     // MASTER_PRINTF("TRYING AGAIN WITH THE MRHS\n");
     
@@ -1401,8 +1464,10 @@ namespace quda_iface
     remap_quda_to_nissa(sol,spincolor_out);
     MASTER_PRINTF("time to remap solution from quda: %lg s\n",take_time()-remap_out_time);
     
-    // Might return actual result of the convergence with some proper error handling?
-    return true;
+    if(not converged)
+      MASTER_PRINTF("QUDA failed, falling back to the native solver\n");
+    
+    return converged;
   }
   
   bool solve_stD(eo_ptr<color> sol,eo_ptr<quad_su3> conf,const double& mass,const int& niter,const double& residue,eo_ptr<color> source)

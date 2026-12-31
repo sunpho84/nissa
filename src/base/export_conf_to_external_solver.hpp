@@ -33,6 +33,12 @@ namespace nissa
     EXTERN_EXPORT_CONF Checksum check_old INIT_EXPORT_CONF_TO(={0,0});
     EXTERN_EXPORT_CONF std::string confTagOld INIT_EXPORT_CONF_TO(="");
     EXTERN_EXPORT_CONF std::string confTag INIT_EXPORT_CONF_TO(="");
+    
+    /// Family of configurations sharing the multigrid setup, such as one gauge configuration
+    /// with different boundary phases or charges: when a configuration of the same nonempty
+    /// family is exported, the setup is updated keeping its null vectors, instead of redone
+    EXTERN_EXPORT_CONF std::string setupTag INIT_EXPORT_CONF_TO(="");
+    EXTERN_EXPORT_CONF std::string setupTagOld INIT_EXPORT_CONF_TO(="");
   }
   
   /// Keep track of the exported conf
@@ -111,7 +117,23 @@ namespace nissa
 	  quda_iface::load_conf(conf);
 #endif
 	
-	multiGrid::setup_valid=false;
+	// Only the QUDA bridge can update the setup on a new configuration
+	bool keepSetup=false;
+#if defined USE_QUDA and not defined USE_DDALPHAAMG
+	keepSetup=
+	  multiGrid::setup_valid and
+	  not setupTag.empty() and
+	  setupTag==setupTagOld;
+#endif
+	setupTagOld=setupTag;
+	
+	if(keepSetup)
+	  {
+	    VERBOSITY_LV1_MASTER_PRINTF("Same multigrid setup family \"%s\", the setup will be updated\n",setupTag.c_str());
+	    multiGrid::operator_changed=true;
+	  }
+	else
+	  multiGrid::setup_valid=false;
 	
 	if(export_result)
 	  VERBOSITY_LV1_MASTER_PRINTF("external library conf set, plaquette %lg\n",plaq);

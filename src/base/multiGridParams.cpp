@@ -84,6 +84,8 @@ namespace nissa
 		    }
 #ifdef USE_QUDA
 		READ_VAR(double,"%lg",setup_refresh_tol);
+		READ_ARR(int,"%d",setup_maxiter_refresh);
+		READ_VAR(int,"%d",max_setup_updates);
 		READ_VAR(int,"%d",nEigenvectors);
 		READ_VAR(int,"%d",gcrNkrylov);
 		READ_VAR(double,"%lg",eig_min);
