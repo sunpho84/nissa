@@ -410,8 +410,8 @@ namespace nissa
 	}
   }
   
-  //lock the file to ensure single disk access
-  inline lock_file_t<uint64_t> lock_file;
+  /// Running file of the configuration being analyzed, ensuring single disk access
+  inline RunningFile runningFile;
 }
 
 #endif

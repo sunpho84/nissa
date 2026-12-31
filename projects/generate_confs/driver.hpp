@@ -33,6 +33,10 @@ namespace nissa
     int def_walltime(){return 3500;}
     int def_seed(){return 23526211;}
     
+    /// Seconds between refreshes of the running file in evolution mode, zero to disable it
+    int running_update_time;
+    int def_running_update_time(){return 60;}
+    
     //parameters of actions
     std::vector<theory_pars_t> theories;
     int ntheories(){return theories.size();}
@@ -153,9 +157,10 @@ namespace nissa
     std::string walltime_seed_get_str(bool full)
     {
       std::ostringstream os;
-      if(full||walltime!=def_walltime()||seed!=def_seed()) os<<"Run\n";
+      if(full||walltime!=def_walltime()||seed!=def_seed()||running_update_time!=def_running_update_time()) os<<"Run\n";
       if(full||walltime!=def_walltime()) os<<" Walltime\t=\t"<<walltime<<"\n";
       if(full||seed!=def_seed()) os<<" Seed\t\t=\t"<<seed<<"\n";
+      if(full||running_update_time!=def_running_update_time()) os<<" RunningUpdateTime\t=\t"<<running_update_time<<"\n";
       
       return os.str();
     }

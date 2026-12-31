@@ -36,6 +36,9 @@ int itraj;
 int conf_created;
 int stored_last_conf=0;
 
+/// Running file, preventing a second instance from running in the same directory
+RunningFile runningFile;
+
 //write a conf adding info
 int nwrite_conf=0;
 double write_conf_time=0;
@@ -317,6 +320,17 @@ void init_simulation(char *path)
     if(drv->top_meas[i].each and drv->top_meas[i].smoothPars.method==smooth_pars_t::COOLING)
       init_sweeper(drv->top_meas[i].smoothPars.cool.gauge_action);
   
+  // Single instance per directory, in both modes, as they write the same measurement files
+  const std::string runningPath=
+    drv->conf_pars.path+".running";
+  runningFile.updateTime=drv->running_update_time;
+  runningFile.path=runningPath;
+  if(fileExists(runningPath) and runningFile.isRecent())
+    CRASH("Running file %s is recent: another instance is running here, remove the file if it is not",
+	  runningPath.c_str());
+  if(not runningFile.take(runningPath))
+    CRASH("Unable to write the running file %s",runningPath.c_str());
+  
   //init the program in "evolution" or "analysis" mode
   if(drv->run_mode==driver_t::EVOLUTION_MODE)
     init_program_to_run(drv->conf_pars.start_cond);
@@ -331,6 +345,8 @@ void close_simulation()
 {
   MASTER_PRINTF("store: %d %d\n",stored_last_conf,ntraj_prod);
   if(!stored_last_conf and ntraj_prod>0) write_conf(drv->conf_pars.path,*conf);
+  
+  runningFile.release();
   
   //destroy topo pars
   nissa_free(top_meas_time);
@@ -650,6 +666,8 @@ bool enough_time()
 //check that we fulfill all condition to go on
 bool check_if_continue()
 {
+  runningFile.requireHealthy();
+  
   //check if to stop because stop present
   bool stop_present=fileExists("stop");
   if(stop_present)
@@ -753,6 +771,8 @@ void run_program_for_analysis()
       read_conf(*conf,it->c_str(),false);
       measurements(*new_conf,*conf,itraj,0,drv->sea_theory().gauge_action_name);
       
+      runningFile.requireHealthy();
+      
       nconf_analyzed++;
       it++;
     }
@@ -802,6 +822,9 @@ void in_main(int narg,char **arg)
   
   //init simulation according to input file
   init_simulation(arg[1]);
+  
+  if(not runningFile.confirm())
+    CRASH("Another instance took the running file %s",runningFile.path.c_str());
   
   ///////////////////////////////////////
   

@@ -3,9 +3,6 @@
 #define EXTERN_CONF
 # include "conf.hpp"
 
-#include <sys/stat.h>
-#include <atomic>
-
 #include "contr.hpp"
 #include "hit.hpp"
 #include "pars.hpp"
@@ -183,80 +180,6 @@ namespace nissa
       hitLooper.start_hit(ihit,true);
   }
   
-  /// Background running-file refresh, started only on the master rank
-  RecurringWork updateRunning;
-  
-  /// Filesystem failures are reported collectively by the main thread
-  std::atomic<bool> runningUpdateFailed{false};
-  
-  /// Refresh the running file without MPI or throwing filesystem operations
-  bool touchRunning()
-  {
-    std::error_code error;
-    std::filesystem::last_write_time(runningPath(),
-      std::filesystem::file_time_type::clock::now(),error);
-    
-    if(error)
-      {
-        runningUpdateFailed=true;
-        std::fprintf(stderr,"IB: cannot refresh running file '%s': %s\n",
-                     runningPath().c_str(),error.message().c_str());
-      }
-    else
-      {
-        std::fprintf(stdout,"Updating running file %s\n",runningPath().c_str());
-        std::fflush(stdout);
-      }
-    
-    return not error;
-  }
-  
-  void removeRunning(const Collectiveness collectiveness)
-  {
-    // The worker must stop before its file is removed
-    updateRunning.stop();
-    tryRemove(runningPath(),"running",collectiveness);
-  }
-  
-  /// Crash cleanup, run by the crashing rank alone: a collective would wait forever for ranks
-  /// still busy elsewhere
-  void removeRunningOnCrash()
-  {
-    removeRunning(Collectiveness::LOCAL);
-  }
-  
-  /// Report a background update failure on the MPI thread
-  void requireRunningFileHealthy()
-  {
-    if(broadcast(runningUpdateFailed.load()))
-      CRASH("IB running file '%s' could not be refreshed",runningPath().c_str());
-  }
-  
-  int runningUpdateTime=60;
-  
-  bool checkRunningIsRecent()
-  {
-    if(runningUpdateTime==0)
-      return false;
-    
-    int res{};
-    
-    if(is_master_rank())
-      {
-        struct stat result;
-	
-	if(stat(runningPath().c_str(),&result)!=0)
-	  CRASH("Unable to get the stats for runfile %s",runningPath().c_str());
-	
-	const double d=
-	  difftime(time(0),result.st_mtime);
-	
-	res=d<2*runningUpdateTime;
-      }
-    
-    return broadcast(res);
-  }
-  
   //Read from file ntrials
   int getNTrials()
   {
@@ -281,15 +204,13 @@ namespace nissa
   
   void releaseConf()
   {
-    removeRunning();
-    crashHook=nullptr;
-    requireRunningFileHealthy();
+    runningFile.release();
   }
   
   void finalizeConf(const HitLooper& hitLooper)
   {
-    updateRunning.stop();
-    requireRunningFileHealthy();
+    runningFile.stopRefresh();
+    runningFile.requireHealthy();
     file_touch(finishedPath());
     if(not preservePartialData)
       hitLooper.deletePartialData();
@@ -372,7 +293,8 @@ namespace nissa
 	      else
 		{
 		  MASTER_PRINTF("Running path %s present, checking\n",runningPath().c_str());
-		  if(checkRunningIsRecent())
+		  runningFile.path=runningPath();
+		  if(runningFile.isRecent())
 		    {
 		      MASTER_PRINTF("Running path is recent, skipping\n");
 		      ok_conf=false;
@@ -401,26 +323,17 @@ namespace nissa
 	      if(ok_conf)
 		{
 		  //try to lock the running file
-		  lock_file.try_lock(runningPath());
+		  runningFile.take(runningPath());
 		  
 		  //setup the conf and generate the source
 		  start_new_conf();
 		  
 		  //verify that nobody took the lock
-		  if(not lock_file.check_lock())
+		  if(not runningFile.confirm())
 		    {
 		      ok_conf=false;
 		      MASTER_PRINTF("Somebody acquired the lock on %s\n",runningPath().c_str());
 		      skip_conf();
-		    }
-		  else
-		    {
-		      crashHook=removeRunningOnCrash;
-		      if(is_master_rank() and runningUpdateTime!=0)
-                        {
-                          runningUpdateFailed=false;
-                          updateRunning.start(std::chrono::seconds(runningUpdateTime),touchRunning);
-                        }
 		    }
 		}
 	    }

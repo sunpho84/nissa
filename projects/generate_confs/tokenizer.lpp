@@ -387,6 +387,7 @@ COLD DEBUG_PRINTF("Found COLD\n");return TK_COLD;
 Run DEBUG_PRINTF("Found Run\n");return TK_RUN;
 Walltime DEBUG_PRINTF("Found Walltime\n");return TK_WALLTIME;
 Seed DEBUG_PRINTF("Found Seed\n");return TK_SEED;
+RunningUpdateTime DEBUG_PRINTF("Found RunningUpdateTime\n");return TK_RUNNING_UPDATE_TIME;
 
  /* noise type */
 NoiseType DEBUG_PRINTF("Found NoiseType\n");return TK_NOISE_TYPE;
@@ -427,6 +428,7 @@ nissa::driver_t::driver_t(FILE *ext) :
 			T(def_T()),
 			walltime(def_walltime()),
 			seed(def_seed()),
+			running_update_time(def_running_update_time()),
 		        run_mode(def_run_mode()),
 			force_unquenched(def_force_unquenched()){
   fin=ext;

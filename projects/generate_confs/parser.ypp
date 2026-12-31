@@ -389,6 +389,7 @@
 //run pars
 %token TK_RUN
 %token TK_WALLTIME
+%token TK_RUNNING_UPDATE_TIME
 %token TK_SEED
 %%
 
@@ -527,6 +528,12 @@ em_field_pars: TK_BKGRD_EM_FIELD {$$=new em_field_pars_t;$$->flag=1;}
 run_pars: TK_RUN {}
         | run_pars TK_WALLTIME '=' int_numb {driver->walltime=$4;}
         | run_pars TK_SEED '=' int_numb {driver->seed=$4;}
+        | run_pars TK_RUNNING_UPDATE_TIME '=' int_numb
+        {
+	    if($4<0)
+		CRASH("RunningUpdateTime must be non-negative, %d given",$4);
+	    driver->running_update_time=$4;
+	}
 ;
 
 ////////////////////////////////////////////// TOPO POTENTIAL //////////////////////////////////////////////////

@@ -13,11 +13,6 @@ using namespace nissa;
 
 ///////////////////////////////// initialise the library, read input file, allocate /////////////////////////////////////
 
-namespace nissa
-{
-  extern int runningUpdateTime;
-}
-
 void init_simulation(int narg,char **arg)
 {
   //check argument
@@ -28,7 +23,7 @@ void init_simulation(int narg,char **arg)
   getExternalPar(nMaxTrials,"NMAX_TRIALS","Maximum number of trials for a conf");
   getExternalPar(autoretuneKappaWithAnis,"ANIS_KAPPA_AUTORETUNE","Automatically retune the kappa in presence of anisotropy");
   getExternalPar(anisWilsonTerm,"ANIS_WILSON_TERM","Make the Wilson term anistropic");
-  getExternalPar(runningUpdateTime,"RUNNING_UPDATE_TIME","Time between running file update");
+  getExternalPar(runningFile.updateTime,"RUNNING_UPDATE_TIME","Time between running file update");
   getExternalPar(anisotropicFermionicAction,"ANISOTROPIC_FERMIONIC_ACTION","Anisotropic fermionic action");
   
   if(autoretuneKappaWithAnis and not anisWilsonTerm)
@@ -533,8 +528,6 @@ void init_simulation(int narg,char **arg)
   allocate_bar2pts_contr();
   
   allocate_L_prop();
-  
-  lock_file.init();
 }
 
 //close deallocating everything
