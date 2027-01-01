@@ -819,7 +819,8 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_SKIP_METRO '=' int_numb {driver->hmc_evol_pars.skip_mtest_ntraj=$4;}
                   | global_evolve_pars TK_TRAJ_LENGTH '=' double_numb {driver->hmc_evol_pars.traj_length=$4;}
                   | global_evolve_pars TK_ACT_RESIDUE '=' double_numb {driver->hmc_evol_pars.pf_action_residue=$4;}
-                  | global_evolve_pars TK_MD_RESIDUE '=' double_numb {driver->hmc_evol_pars.md_residue=$4;}
+                  | global_evolve_pars TK_MD_RESIDUE '=' double_numb {driver->hmc_evol_pars.md_residues={$4};}
+                  | global_evolve_pars TK_MD_RESIDUE '=' double_list {driver->hmc_evol_pars.md_residues=(*$4);delete $4;}
                   | global_evolve_pars TK_CHECK_REVERSIBILITY_EACH '=' int_numb {driver->hmc_evol_pars.check_reversibility_each=$4;}
                   | global_evolve_pars TK_REVERSIBILITY_CHECK_DATA_PATH '=' text {driver->hmc_evol_pars.reversibility_check_data_path=*$4;delete $4;}
                   | global_evolve_pars TK_REVERSIBILITY_REPORT_PATH '=' text {driver->hmc_evol_pars.reversibility_report_path=*$4;delete $4;}

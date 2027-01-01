@@ -377,7 +377,9 @@ void read_hmc_evol_pars(hmc_evol_pars_t &pars,theory_pars_t &th)
   read_str_double("HmcTrajLength",&pars.traj_length);
   read_str_int("NmdSteps",&pars.nmd_steps);
   read_str_int("NGaugeSubSteps",&pars.ngauge_substeps);
-  read_str_double("MdResidue",&pars.md_residue);
+  double mdResidue;
+  read_str_double("MdResidue",&mdResidue);
+  pars.md_residues={mdResidue};
   read_str_double("PfActionResidue",&pars.pf_action_residue);
   pars.npseudo_fs.resize(th.nflavs());
   expect_str("NPseudoFermions");

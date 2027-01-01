@@ -48,7 +48,7 @@ namespace nissa
 					      const std::vector<std::vector<pseudofermion_t>>& pf,
 					      const theory_pars_t& tp,
 					      const std::vector<rat_approx_t>& appr,
-					      const double residue,
+					      const std::vector<double>& residues,
 					      const bool useMixedPrec,
 					      const int level,
 					      std::vector<FactorForceStatistics>* statistics,
@@ -60,6 +60,9 @@ namespace nissa
     const auto factors=fermion_factors(tp);
     if(statistics)
       statistics->resize(factors.size());
+    
+    if(residues.size()!=factors.size())
+      CRASH("%zu force residues for %zu determinant factors",residues.size(),factors.size());
     
     for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
@@ -77,6 +80,9 @@ namespace nissa
 	const double start=statistics?take_time():0;
 	const int64_t doubleIterations=solverIterations<double>;
 	const int64_t singleIterations=solverIterations<float>;
+	
+	const double factorResidue=
+	  residues[ifactor];
 	
 	for(size_t ipf=0;ipf<pf[ifactor].size();ipf++)
 	  {
@@ -101,14 +107,14 @@ namespace nissa
 	      (app.degree()==1)?
 	      combine("pole %lg",app.poles[0]):
 	      combine("%d poles from %lg",app.degree(),app.poles[0]);
-	    VERBOSITY_LV1_MASTER_PRINTF("Quark force of level %d, factor %zu/%zu: flavour %s, %s, %s, pseudofermion %zu/%zu\n",
+	    VERBOSITY_LV1_MASTER_PRINTF("Quark force of level %d, factor %zu/%zu: flavour %s, %s, %s, residue %lg, pseudofermion %zu/%zu\n",
 					factor.level,ifactor+1,factors.size(),q.name.c_str(),determinant.c_str(),poles.c_str(),
-					ipf+1,pf[ifactor].size());
+					factorResidue,ipf+1,pf[ifactor].size());
 	    
 	    switch(q.discretiz)
 	      {
 	      case ferm_discretiz::ROOT_STAG:
-		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[ifactor][ipf].field),bf,app,residue,useMixedPrec);
+		summ_the_rootst_eoimpr_quark_force(F,conf,std::get<pseudofermion_t::Stag>(pf[ifactor][ipf].field),bf,app,factorResidue,useMixedPrec);
 		break;
 	      case ferm_discretiz::ROOT_TM_CLOV:
 		// The even-even clover determinant enters once per flavour
@@ -119,7 +125,7 @@ namespace nissa
 						     bf,
 						     factor,
 						     q,
-						     residue,
+						     factorResidue,
 						     factor.carriesCloverDeterminant and ipf==0,
 						     useMixedPrec);
 		else
@@ -129,7 +135,7 @@ namespace nissa
 		  					bf,
 		  					app,
 		  					q,
-		  					residue,
+		  					factorResidue,
 		  					factor.carriesCloverDeterminant and ipf==0,
 		  					useMixedPrec);
 		break;
@@ -177,7 +183,7 @@ namespace nissa
 			   std::vector<std::vector<pseudofermion_t>>& pf,
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
-			   const double residue,
+			   const std::vector<double>& residues,
 			   const bool useMixedPrec,
 			   const int level,
 			   std::vector<FactorForceStatistics>* statistics,
@@ -206,7 +212,7 @@ namespace nissa
     if(stack==nullptr and physics.fsmear_pars.nlevels()>0)
       stack=&ownStack.emplace(physics.fsmear_pars,conf);
     
-    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residue,useMixedPrec,level,statistics,sampled);
+    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residues,useMixedPrec,level,statistics,sampled);
     if(not project)
       return;
     

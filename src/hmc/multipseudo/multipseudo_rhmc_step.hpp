@@ -5,6 +5,8 @@
 
 #include "base/random.hpp"
 #include "step_tuning.hpp"
+#include "base/debug.hpp"
+#include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/theory_pars.hpp"
 #include "linalgs/linalgs.hpp"
 #include "new_types/rat_approx.hpp"
@@ -34,8 +36,28 @@ namespace nissa
     /// Squared relative residue for action inversions
     double pf_action_residue{def_pf_action_residue};
     
-    /// Squared relative residue for force inversions
-    double md_residue{def_md_residue};
+    /// Squared relative residue of the force inversions of each determinant factor, in flavour
+    /// order and from the lightest; a single value applies to all factors
+    std::vector<double> md_residues{def_md_residue};
+    
+    /// Residue of the force inversions of each determinant factor of the theory
+    std::vector<double> forceResidues(const theory_pars_t& theory) const
+    {
+      const size_t nFactors=
+	fermion_factors(theory).size();
+      
+      if(md_residues.size()!=1 and md_residues.size()!=nFactors)
+	CRASH("MdResidue lists %zu residues, but there are %zu determinant factors",md_residues.size(),nFactors);
+      
+      for(const double residue : md_residues)
+	if(not(residue>0))
+	  CRASH("MdResidue must be positive, received %lg",residue);
+      
+      if(md_residues.size()==1)
+	return std::vector<double>(nFactors,md_residues.front());
+      
+      return md_residues;
+    }
     
     /// Outer integration steps per trajectory
     int nmd_steps{def_nmd_steps};
@@ -99,7 +121,7 @@ namespace nissa
     /// Default value for pf_action_residue
     static constexpr double def_pf_action_residue{1e-16};
     
-    /// Default value for md_residue
+    /// Default value for md_residues
     static constexpr double def_md_residue{1e-8};
     
     /// Default value for nmd_steps
@@ -149,7 +171,15 @@ namespace nissa
 	  if(full or skip_mtest_ntraj!=def_skip_mtest_ntraj) os<<" SkipMetro\t=\t"<<skip_mtest_ntraj<<"\n";
 	  if(full or traj_length!=def_traj_length) os<<" TrajLength\t=\t"<<traj_length<<"\n";
 	  if(full or pf_action_residue!=def_pf_action_residue) os<<" ActResidue\t=\t"<<pf_action_residue<<"\n";
-	  if(full or md_residue!=def_md_residue) os<<" MdResidue\t=\t"<<md_residue<<"\n";
+	  if(md_residues.size()!=1)
+	    {
+	      os<<" MdResidue\t=\t{";
+	      for(size_t i=0;i<md_residues.size();i++)
+		os<<(i?",":"")<<md_residues[i];
+	      os<<"}\n";
+	    }
+	  else
+	    if(full or md_residues.front()!=def_md_residue) os<<" MdResidue\t=\t"<<md_residues.front()<<"\n";
 	  if(full or check_reversibility_each!=def_check_reversibility_each) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
 	  if(full or reversibility_check_data_path!=def_reversibility_check_data_path) os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
 	  if(full or reversibility_report_path!=def_reversibility_report_path) os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
@@ -189,7 +219,7 @@ namespace nissa
         skip_mtest_ntraj!=def_skip_mtest_ntraj or
         traj_length!=def_traj_length or
         pf_action_residue!=def_pf_action_residue or
-        md_residue!=def_md_residue or
+        md_residues!=std::vector<double>{def_md_residue} or
         check_reversibility_each!=def_check_reversibility_each or
         reversibility_check_data_path!=def_reversibility_check_data_path or
         reversibility_report_path!=def_reversibility_report_path or

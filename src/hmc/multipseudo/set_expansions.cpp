@@ -241,6 +241,8 @@ namespace nissa
     
     //check that we have the appropriate number of factors
     rat_appr.resize(nappr_per_quark*nfactors);
+    const std::vector<double> forceResidues=
+      evol_pars.forceResidues(theory_pars);
     
     // The largest eigenvalue depends only on the flavour, so it is searched once
     const int max_iter=1000;
@@ -318,7 +320,7 @@ namespace nissa
             
             //generate the three approximations
             int extra_fact[nappr_per_quark]={2*root_val,-root_val,-root_val};
-            double maxerr[nappr_per_quark]={sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.md_residue)};
+            double maxerr[nappr_per_quark]={sqrt(evol_pars.pf_action_residue),sqrt(evol_pars.pf_action_residue),sqrt(forceResidues[ifactor])};
             for(int i=0;i<nappr_per_quark;i++)
               {
                 //compute condition number and exponent
