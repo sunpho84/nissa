@@ -250,7 +250,9 @@ namespace quda_iface
 	color_in=nissa_malloc("color_in",locVol,color);
 	color_out=nissa_malloc("color_out",locVol,color);
 	
-	setVerbosityQuda(get_verbosity_for_quda(),"# QUDA: ",stdout);
+	// Every rank lists its peer-to-peer links at the initialization, which its buffered output
+	// piles up at the end of the log: silent unless the routine messages are asked for
+	setVerbosityQuda(print_routine_quda_messages()?get_verbosity_for_quda():QUDA_SILENT,"# QUDA: ",stdout);
 	
 	/////////////////////////// gauge params ////////////////////////////////
 	

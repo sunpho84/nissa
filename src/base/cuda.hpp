@@ -29,11 +29,14 @@ namespace nissa
     if(cudaGetDeviceCount(&nCudaDevices)!=cudaSuccess)
       CRASH("no CUDA enabled device");
     
-    printf("Number of CUDA enabled devices on rank[%d] (%s) : %d\n",rank,MPI_get_processor_name().c_str(),nCudaDevices);
+    // Every rank lists its devices only at high verbosity: their output, buffered, would otherwise
+    // pile up at the end of the log
+    MASTER_PRINTF("Number of CUDA enabled devices on rank[%d] (%s) : %d\n",rank,MPI_get_processor_name().c_str(),nCudaDevices);
     for(int i=0;i<nCudaDevices;i++)
       {
 	cudaGetDeviceProperties(&deviceProp,i);
-	printf(" rank %d CUDA Enabled device %d/%d: %d.%d\n",rank,i,nCudaDevices,deviceProp.major,deviceProp.minor);
+	if(VERBOSITY_LV3)
+	  printf(" rank %d CUDA Enabled device %d/%d: %d.%d\n",rank,i,nCudaDevices,deviceProp.major,deviceProp.minor);
       }
     //assumes that if we are seeing multiple gpus, there are nDevices ranks to attach to each of it
     if(nCudaDevices!=1)

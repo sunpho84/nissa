@@ -422,7 +422,7 @@ namespace nissa
     /// Properly free
     void deAllocateRaw(void* ptr)
     {
-      MASTER_PRINTF("Freeing from GPU memory %p\n",ptr);
+      VERBOSITY_LV3_MASTER_PRINTF("Freeing from GPU memory %p\n",ptr);
       DECRYPT_CUDA_ERROR(cudaFree(ptr),"Freeing from GPU");
     }
     
