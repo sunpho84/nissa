@@ -92,8 +92,11 @@ namespace nissa
 		      const OddField<spincolor>& in) const;
     
     /// Solve K_+, with one multigrid solve if available, otherwise as K_-*A^-1
+    ///
+    /// With useMixedPrec the CG solve of A runs in FP32 and is verified in FP64
     void invert(OddField<spincolor>& out,
 		const double residue,
+		const bool useMixedPrec,
 		const OddField<spincolor>& in) const;
     
     /// Apply the rational function R(A), its constant included

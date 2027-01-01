@@ -116,12 +116,13 @@ namespace nissa
   
   void TmclovKernel::invert(OddField<spincolor>& out,
 			    const double residue,
+			    const bool useMixedPrec,
 			    const OddField<spincolor>& in) const
   {
     if(not inv_tmclovDkern_eoprec_with_multigrid(out,links.conf,kappa,cSW,mass,residue,in))
       {
 	OddField<spincolor> squareSolution("square solution",WITH_HALO);
-	invertSquare(squareSolution,residue,false,in);
+	invertSquare(squareSolution,residue,useMixedPrec,in);
 	apply(out,true,squareSolution);
       }
   }
