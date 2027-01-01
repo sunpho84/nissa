@@ -67,7 +67,8 @@ namespace nissa
 					  const std::vector<double>& poles,
 					  const double residue,
 					  const bool useMixedPrec,
-					  const OddField<spincolor>& in) const
+					  const OddField<spincolor>& in,
+					  const ChronoHistoryPair& chrono) const
   {
     const int nPoles=
       poles.size();
@@ -79,7 +80,7 @@ namespace nissa
     
     const bool unshiftedSolved=
       iUnshifted>=0 and
-      inv_tmclovDkern_eoprec_square_with_multigrid(out[iUnshifted],links.conf,kappa,cSW,mass,residue,in);
+      inv_tmclovDkern_eoprec_square_with_multigrid(out[iUnshifted],links.conf,kappa,cSW,mass,residue,in,chrono);
     
     if(not unshiftedSolved)
       inv_tmclovDkern_eoprec_square_cgm_run_hm_up_to_comm_prec(out,links.conf,kappa,links.clover.oddPart,inverse,mass,poles,maxIterations,residue,in,useMixedPrec);
@@ -107,19 +108,21 @@ namespace nissa
   void TmclovKernel::invertSquare(OddField<spincolor>& out,
 				  const double residue,
 				  const bool useMixedPrec,
-				  const OddField<spincolor>& in) const
+				  const OddField<spincolor>& in,
+				  const ChronoHistoryPair& chrono) const
   {
     std::vector<OddField<spincolor>> solution(1,{"square solution",WITH_HALO});
-    invertShiftedSquares(solution,{0.0},residue,useMixedPrec,in);
+    invertShiftedSquares(solution,{0.0},residue,useMixedPrec,in,chrono);
     out=solution[0];
   }
   
   void TmclovKernel::invert(OddField<spincolor>& out,
 			    const double residue,
 			    const bool useMixedPrec,
-			    const OddField<spincolor>& in) const
+			    const OddField<spincolor>& in,
+			    const ChronoHistory& chrono) const
   {
-    if(not inv_tmclovDkern_eoprec_with_multigrid(out,links.conf,kappa,cSW,mass,residue,in))
+    if(not inv_tmclovDkern_eoprec_with_multigrid(out,links.conf,kappa,cSW,mass,residue,in,chrono))
       {
 	OddField<spincolor> squareSolution("square solution",WITH_HALO);
 	invertSquare(squareSolution,residue,useMixedPrec,in);

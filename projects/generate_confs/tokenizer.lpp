@@ -339,6 +339,7 @@ SkipMetro DEBUG_PRINTF("Found SkipMetro\n");return TK_SKIP_METRO;
 TrajLength DEBUG_PRINTF("Found TrajLength\n");return TK_TRAJ_LENGTH;
 ActResidue DEBUG_PRINTF("Found ActResidue\n");return TK_ACT_RESIDUE;
 MdResidue DEBUG_PRINTF("Found MdResidue\n");return TK_MD_RESIDUE;
+ChronoMaxDim DEBUG_PRINTF("Found ChronoMaxDim\n");return TK_CHRONO_MAX_DIM;
 CheckReversibilityEach DEBUG_PRINTF("Found CheckReversibilityEach\n");return TK_CHECK_REVERSIBILITY_EACH;
 ReversibilityCheckDataPath return TK_REVERSIBILITY_CHECK_DATA_PATH;
 ReversibilityReportPath return TK_REVERSIBILITY_REPORT_PATH;

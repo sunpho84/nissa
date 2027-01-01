@@ -189,7 +189,8 @@ namespace nissa
 					     const double& cSW,
 					     const double& mass,
 					     const double& residue,
-					     const OddField<spincolor>& source)
+					     const OddField<spincolor>& source,
+					     const ChronoHistory& chrono)
   {
     if(not tmclov_multigrid_available(mass))
       return false;
@@ -222,7 +223,7 @@ namespace nissa
     paste_eo_parts_into_lx_vector(source_lx,source_eos);
     
     LxField<spincolor> solution_lx("solution_lx",WITH_HALO);
-    inv_tmclovD_cg_eoprec(solution_lx,std::nullopt,conf_lx,kappa,AnisDopPars{},cSW,mass,1000000,residue,source_lx);
+    inv_tmclovD_cg_eoprec(solution_lx,std::nullopt,conf_lx,kappa,AnisDopPars{},cSW,mass,1000000,residue,source_lx,false,chrono);
     
     EoField<spincolor> solution_eos("solution_eos",WITH_HALO);
     split_lx_vector_into_eo_parts(solution_eos,solution_lx);
@@ -237,14 +238,15 @@ namespace nissa
 						    const double& cSW,
 						    const double& mass,
 						    const double& residue,
-						    const OddField<spincolor>& source)
+						    const OddField<spincolor>& source,
+						    const ChronoHistoryPair& chrono)
   {
     if(not tmclov_multigrid_available(mass))
       return false;
     
     // K_- is K_+ at -mass, and (K_+*K_-)^-1=K_-^-1*K_+^-1
-    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,mass,residue,source);
-    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,-mass,residue,sol);
+    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,mass,residue,source,chrono[0]);
+    inv_tmclovDkern_eoprec_with_multigrid(sol,conf,kappa,cSW,-mass,residue,sol,chrono[1]);
     
     return true;
   }
@@ -259,7 +261,8 @@ namespace nissa
 			     const int& nitermax,
 			     const double& targResidue,
 			     const LxField<spincolor>& source_lx,
-			     const bool useMixedPrec)
+			     const bool useMixedPrec,
+			     const ChronoHistory& chrono)
   {
     /// Keep track of convergence
     bool solved=false;
@@ -268,7 +271,7 @@ namespace nissa
     if(use_quda and not solved and not (anisDopPars.isAnis))
       {
 	const double call_time=take_time();
-	solved=quda_iface::solve_tmD(solution_lx,conf_lx,kappa,cSW,mass,nitermax,targResidue,source_lx);
+	solved=quda_iface::solve_tmD(solution_lx,conf_lx,kappa,cSW,mass,nitermax,targResidue,source_lx,chrono);
 	if(quda_iface::print_routine_quda_messages())
 	  MASTER_PRINTF("calling quda to solve took %lg s\n",take_time()-call_time);
       }

@@ -16,6 +16,7 @@ BUILT_SOURCES+= \
 __top_builddir__lib_libnissa_a_SOURCES= \
 	%D%/bench.cpp \
 	%D%/backtrace.cpp \
+	%D%/chrono_history.cpp \
 	%D%/debug.cpp \
 	%D%/field.cpp \
 	%D%/init.cpp \
@@ -27,6 +28,7 @@ __top_builddir__lib_libnissa_a_SOURCES= \
 include_HEADERS+= \
 	%D%/backtrace.hpp \
 	%D%/bench.hpp \
+	%D%/chrono_history.hpp \
 	%D%/close.hpp \
 	%D%/cuda_test.hpp \
 	%D%/debug.hpp \

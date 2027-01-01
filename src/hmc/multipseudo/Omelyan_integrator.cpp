@@ -155,7 +155,7 @@ namespace nissa
     auto* statistics=diagnostics?&diagnostics->fermion:nullptr;
     const double start=statistics?take_time():0;
     const double factorTime=diagnostics?diagnostics->factorDiagnosticTime():0;
-    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.mixed_precision_force,level,
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.forceChronoMaxDims(theory_pars),simul_pars.mixed_precision_force,level,
                         diagnostics?&diagnostics->factors:nullptr);
     if(statistics)
       {
@@ -187,9 +187,9 @@ namespace nissa
     // Freeze the direction F(U), then reuse F to hold F(U_star)
     // U_star=exp(displacement*F(U))*U, while conf and pseudofermions are retained.
     // The cost of both forces is counted per factor, the norms only of the one entering the momenta
-    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.mixed_precision_force,level,factors,false);
+    compute_quark_force(F,conf,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.forceChronoMaxDims(theory_pars),simul_pars.mixed_precision_force,level,factors,false);
     displace_eo_conf_with_force(displaced,conf,F,displacement);
-    compute_quark_force(F,displaced,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.mixed_precision_force,level,factors);
+    compute_quark_force(F,displaced,pf,theory_pars,rat_appr,simul_pars.forceResidues(theory_pars),simul_pars.forceChronoMaxDims(theory_pars),simul_pars.mixed_precision_force,level,factors);
     if(statistics)
       {
         statistics->addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime);
@@ -330,6 +330,8 @@ namespace nissa
     
     const std::vector<double> residues=
       simul_pars.forceResidues(theory_pars);
+    const std::vector<int> chronoMaxDims=
+      simul_pars.forceChronoMaxDims(theory_pars);
     const bool single=
       simul_pars.mixed_precision_force;
     
@@ -344,7 +346,7 @@ namespace nissa
             EoField<quad_su3> F("F");
             const double start=take_time();
             const double factorTime=diagnostics->factorDiagnosticTime();
-            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residues,single,level,&diagnostics->factors,true,sharedStack);
+            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residues,chronoMaxDims,single,level,&diagnostics->factors,true,sharedStack);
             
             // The factor measurements are not part of the force time, its share of the smearing is
             diagnostics->fermion.addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime-stackShare);
@@ -370,7 +372,7 @@ namespace nissa
         for(const int level : levels)
           {
             EoField<quad_su3> F("F");
-            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residues,single,level,nullptr,false,sharedStack,false);
+            compute_quark_force(F,conf,pf,theory_pars,rat_appr,residues,chronoMaxDims,single,level,nullptr,false,sharedStack,false);
             F*=pending[level];
             total+=F;
           }

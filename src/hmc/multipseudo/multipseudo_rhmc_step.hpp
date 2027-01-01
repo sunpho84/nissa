@@ -59,6 +59,30 @@ namespace nissa
       return md_residues;
     }
     
+    /// Number of past solutions from which the multigrid forecasts the guess of the force solves of
+    /// each determinant factor, in flavour order and from the lightest, none if zero; a single
+    /// value applies to all factors
+    std::vector<int> chrono_max_dims{def_chrono_max_dim};
+    
+    /// Number of past solutions forecasting the force solves of each determinant factor of the theory
+    std::vector<int> forceChronoMaxDims(const theory_pars_t& theory) const
+    {
+      const size_t nFactors=
+	fermion_factors(theory).size();
+      
+      if(chrono_max_dims.size()!=1 and chrono_max_dims.size()!=nFactors)
+	CRASH("ChronoMaxDim lists %zu values, but there are %zu determinant factors",chrono_max_dims.size(),nFactors);
+      
+      for(const int maxDim : chrono_max_dims)
+	if(maxDim<0)
+	  CRASH("ChronoMaxDim must not be negative, received %d",maxDim);
+      
+      if(chrono_max_dims.size()==1)
+	return std::vector<int>(nFactors,chrono_max_dims.front());
+      
+      return chrono_max_dims;
+    }
+    
     /// Outer integration steps per trajectory
     int nmd_steps{def_nmd_steps};
     
@@ -124,6 +148,9 @@ namespace nissa
     /// Default value for md_residues
     static constexpr double def_md_residue{1e-8};
     
+    /// Default value for chrono_max_dims, no forecast
+    static constexpr int def_chrono_max_dim{0};
+    
     /// Default value for nmd_steps
     static constexpr int def_nmd_steps{11};
     
@@ -180,6 +207,15 @@ namespace nissa
 	    }
 	  else
 	    if(full or md_residues.front()!=def_md_residue) os<<" MdResidue\t=\t"<<md_residues.front()<<"\n";
+	  if(chrono_max_dims.size()!=1)
+	    {
+	      os<<" ChronoMaxDim\t=\t{";
+	      for(size_t i=0;i<chrono_max_dims.size();i++)
+		os<<(i?",":"")<<chrono_max_dims[i];
+	      os<<"}\n";
+	    }
+	  else
+	    if(full or chrono_max_dims.front()!=def_chrono_max_dim) os<<" ChronoMaxDim\t=\t"<<chrono_max_dims.front()<<"\n";
 	  if(full or check_reversibility_each!=def_check_reversibility_each) os<<" CheckReversibilityEach\t=\t"<<check_reversibility_each<<"\n";
 	  if(full or reversibility_check_data_path!=def_reversibility_check_data_path) os<<" ReversibilityCheckDataPath\t=\t\""<<reversibility_check_data_path<<"\"\n";
 	  if(full or reversibility_report_path!=def_reversibility_report_path) os<<" ReversibilityReportPath\t=\t\""<<reversibility_report_path<<"\"\n";
@@ -220,6 +256,7 @@ namespace nissa
         traj_length!=def_traj_length or
         pf_action_residue!=def_pf_action_residue or
         md_residues!=std::vector<double>{def_md_residue} or
+        chrono_max_dims!=std::vector<int>{def_chrono_max_dim} or
         check_reversibility_each!=def_check_reversibility_each or
         reversibility_check_data_path!=def_reversibility_check_data_path or
         reversibility_report_path!=def_reversibility_report_path or

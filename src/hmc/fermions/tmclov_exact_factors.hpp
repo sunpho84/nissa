@@ -1,6 +1,7 @@
 #ifndef _TMCLOV_EXACT_FACTORS_HPP
 #define _TMCLOV_EXACT_FACTORS_HPP
 
+#include "base/chrono_history.hpp"
 #include "base/field.hpp"
 #include "hmc/multipseudo/fermion_factors.hpp"
 #include "hmc/quark_pars.hpp"
@@ -30,6 +31,9 @@ namespace nissa
   
   /// Accumulate the derivative of the action of an exact twisted-clover factor, as
   /// summ_the_roottm_clov_eoimpr_quark_force does for the rational factors
+  ///
+  /// The multigrid solves at the twisted mass of the numerator and at the opposite one forecast
+  /// their guesses from the two chrono histories
   void summ_the_tmclov_exact_factor_force(EoField<quad_su3>& F,
 					  EoField<quad_su3>& conf,
 					  const OddField<spincolor>& pf,
@@ -38,7 +42,8 @@ namespace nissa
 					  const quark_content_t& q,
 					  const double residue,
 					  const bool addDeterminant,
-					  const bool useMixedPrec);
+					  const bool useMixedPrec,
+					  const ChronoHistoryPair& chrono=ChronoHistoryPair{});
 }
 
 #endif

@@ -67,7 +67,8 @@ namespace nissa
 					  const quark_content_t& q,
 					  const double residue,
 					  const bool addDeterminant,
-					  const bool useMixedPrec)
+					  const bool useMixedPrec,
+					  const ChronoHistoryPair& chrono)
   {
     const TmclovPhasedLinks links(conf,u1b,q.cSW);
     
@@ -100,12 +101,12 @@ namespace nissa
 	difference-=atNum;
 	
 	OddField<spincolor> W("exact factor W",WITH_HALO);
-	num.invert(W,residue,useMixedPrec,difference);
+	num.invert(W,residue,useMixedPrec,difference,chrono[0]);
 	Y=pf;
 	Y+=W;
 	
 	const TmclovKernel opposite(links,q,-factor.massNum);
-	opposite.invert(Z,residue,useMixedPrec,Y);
+	opposite.invert(Z,residue,useMixedPrec,Y,chrono[1]);
       }
     else
       {
@@ -122,7 +123,7 @@ namespace nissa
 	else
 	  chi=pf;
 	
-	num.invertSquare(Z,residue,useMixedPrec,chi);
+	num.invertSquare(Z,residue,useMixedPrec,chi,chrono);
 	num.apply(Y,true,Z);
       }
     

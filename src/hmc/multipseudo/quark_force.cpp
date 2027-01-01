@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "base/bench.hpp"
+#include "base/chrono_history.hpp"
 #include "hmc/fermions/rootst_eoimpr_quark_force.hpp"
 #include "hmc/fermions/roottm_clov_eoimpr_quark_force.hpp"
 #include "hmc/fermions/tmclov_exact_factors.hpp"
@@ -49,6 +50,7 @@ namespace nissa
 					      const theory_pars_t& tp,
 					      const std::vector<rat_approx_t>& appr,
 					      const std::vector<double>& residues,
+					      const std::vector<int>& chronoMaxDims,
 					      const bool useMixedPrec,
 					      const int level,
 					      std::vector<FactorForceStatistics>* statistics,
@@ -63,6 +65,9 @@ namespace nissa
     
     if(residues.size()!=factors.size())
       CRASH("%zu force residues for %zu determinant factors",residues.size(),factors.size());
+    
+    if(not chronoMaxDims.empty() and chronoMaxDims.size()!=factors.size())
+      CRASH("%zu chrono dimensions for %zu determinant factors",chronoMaxDims.size(),factors.size());
     
     for(size_t ifactor=0;ifactor<factors.size();ifactor++)
       {
@@ -127,7 +132,8 @@ namespace nissa
 						     q,
 						     factorResidue,
 						     factor.carriesCloverDeterminant and ipf==0,
-						     useMixedPrec);
+						     useMixedPrec,
+						     chrono_histories_of_factor(ifactor,ipf,chronoMaxDims.empty()?0:chronoMaxDims[ifactor]));
 		else
 		  summ_the_roottm_clov_eoimpr_quark_force(F,
 		  					conf,
@@ -184,6 +190,7 @@ namespace nissa
 			   const theory_pars_t& physics,
 			   const std::vector<rat_approx_t>& appr,
 			   const std::vector<double>& residues,
+			   const std::vector<int>& chronoMaxDims,
 			   const bool useMixedPrec,
 			   const int level,
 			   std::vector<FactorForceStatistics>* statistics,
@@ -212,7 +219,7 @@ namespace nissa
     if(stack==nullptr and physics.fsmear_pars.nlevels()>0)
       stack=&ownStack.emplace(physics.fsmear_pars,conf);
     
-    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residues,useMixedPrec,level,statistics,sampled);
+    compute_quark_force_no_stout_remapping(F,stack?stack->final_conf():conf,pf,physics,appr,residues,chronoMaxDims,useMixedPrec,level,statistics,sampled);
     if(not project)
       return;
     

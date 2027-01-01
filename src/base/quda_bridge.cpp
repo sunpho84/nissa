@@ -1404,7 +1404,8 @@ namespace quda_iface
 		 const double& mu,
 		 const int& niter,
 		 const double& residue,
-		 const LxField<spincolor>& source)
+		 const LxField<spincolor>& source,
+		 const ChronoHistory& chrono)
   {
     const double export_time=take_time();
     const bool exported=
@@ -1416,6 +1417,18 @@ namespace quda_iface
     set_base_inverter_pars();
     
     set_inverter_pars(kappa,csw,mu,niter,residue,exported);
+    
+    // The guess is forecast from the history and the solution added to it: the guess must then be
+    // kept by the solver, which otherwise starts from zero
+    if(chrono.active())
+      {
+	inv_param.chrono_use_resident=1;
+	inv_param.chrono_make_resident=1;
+	inv_param.chrono_replace_last=0;
+	inv_param.chrono_max_dim=chrono.maxDim;
+	inv_param.chrono_index=chrono.index;
+	inv_param.use_init_guess=QUDA_USE_INIT_GUESS_YES;
+      }
     
 #ifdef DEBUG_QUDA
     if(is_master_rank())
@@ -1492,7 +1505,13 @@ namespace quda_iface
       MASTER_PRINTF("time to remap solution from quda: %lg s\n",take_time()-remap_out_time);
     
     if(not converged)
-      MASTER_PRINTF("QUDA failed, falling back to the native solver\n");
+      {
+	MASTER_PRINTF("QUDA failed, falling back to the native solver\n");
+	
+	// The history holds the unconverged solutions, which would spoil the next forecasts
+	if(chrono.active())
+	  flushChronoQuda(chrono.index);
+      }
     
     return converged;
   }

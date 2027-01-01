@@ -350,6 +350,7 @@
 %token TK_TRAJ_LENGTH
 %token TK_ACT_RESIDUE
 %token TK_MD_RESIDUE
+%token TK_CHRONO_MAX_DIM
 %token TK_CHECK_REVERSIBILITY_EACH
 %token TK_REVERSIBILITY_CHECK_DATA_PATH
 %token TK_REVERSIBILITY_REPORT_PATH
@@ -821,6 +822,8 @@ global_evolve_pars: TK_EVOLUTION {driver->run_mode=driver_t::EVOLUTION_MODE;}
                   | global_evolve_pars TK_ACT_RESIDUE '=' double_numb {driver->hmc_evol_pars.pf_action_residue=$4;}
                   | global_evolve_pars TK_MD_RESIDUE '=' double_numb {driver->hmc_evol_pars.md_residues={$4};}
                   | global_evolve_pars TK_MD_RESIDUE '=' double_list {driver->hmc_evol_pars.md_residues=(*$4);delete $4;}
+                  | global_evolve_pars TK_CHRONO_MAX_DIM '=' int_numb {driver->hmc_evol_pars.chrono_max_dims={$4};}
+                  | global_evolve_pars TK_CHRONO_MAX_DIM '=' int_list {driver->hmc_evol_pars.chrono_max_dims=(*$4);delete $4;}
                   | global_evolve_pars TK_CHECK_REVERSIBILITY_EACH '=' int_numb {driver->hmc_evol_pars.check_reversibility_each=$4;}
                   | global_evolve_pars TK_REVERSIBILITY_CHECK_DATA_PATH '=' text {driver->hmc_evol_pars.reversibility_check_data_path=*$4;delete $4;}
                   | global_evolve_pars TK_REVERSIBILITY_REPORT_PATH '=' text {driver->hmc_evol_pars.reversibility_report_path=*$4;delete $4;}

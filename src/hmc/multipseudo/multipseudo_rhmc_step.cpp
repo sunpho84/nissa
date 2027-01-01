@@ -4,6 +4,7 @@
 
 #include <optional>
 
+#include "base/chrono_history.hpp"
 #include "hmc/fermions/pseudofermions_generation.hpp"
 #include "hmc/hmc.hpp"
 #include "hmc/momenta/momenta_generation.hpp"
@@ -93,6 +94,10 @@ namespace nissa
     else
       MASTER_PRINTF("Trajectory %d->%d\n",itraj,itraj+1);
     const double start_time=take_time();
+    
+    // The new pseudofermions change the sources of the force solves, whose past solutions do not
+    // forecast them, and a rejection or the backward check moves the configuration back
+    flush_chrono_histories();
     MdReversibilityState check;
     EoField<quad_su3> H("H");
     std::vector<std::vector<pseudofermion_t>> pf;

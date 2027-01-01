@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include "base/chrono_history.hpp"
 #include "base/field.hpp"
 #include "hmc/quark_pars.hpp"
 #include "new_types/rat_approx.hpp"
@@ -78,26 +79,31 @@ namespace nissa
     
     /// Solve A+pole for all poles, the zero one with the multigrid if available, the others with the multishift CG
     ///
-    /// With useMixedPrec the multishift solves run in FP32 and are verified in FP64
+    /// With useMixedPrec the multishift solves run in FP32 and are verified in FP64. The multigrid
+    /// solves of K_+ and K_- forecast their guesses from the two chrono histories
     void invertShiftedSquares(std::vector<OddField<spincolor>>& out,
 			      const std::vector<double>& poles,
 			      const double residue,
 			      const bool useMixedPrec,
-			      const OddField<spincolor>& in) const;
+			      const OddField<spincolor>& in,
+			      const ChronoHistoryPair& chrono=ChronoHistoryPair{}) const;
     
-    /// Solve A
+    /// Solve A, with the multigrid solves of K_+ and K_- forecasting from the two chrono histories
     void invertSquare(OddField<spincolor>& out,
 		      const double residue,
 		      const bool useMixedPrec,
-		      const OddField<spincolor>& in) const;
+		      const OddField<spincolor>& in,
+		      const ChronoHistoryPair& chrono=ChronoHistoryPair{}) const;
     
-    /// Solve K_+, with one multigrid solve if available, otherwise as K_-*A^-1
+    /// Solve K_+, with one multigrid solve if available, forecasting from the chrono history,
+    /// otherwise as K_-*A^-1
     ///
     /// With useMixedPrec the CG solve of A runs in FP32 and is verified in FP64
     void invert(OddField<spincolor>& out,
 		const double residue,
 		const bool useMixedPrec,
-		const OddField<spincolor>& in) const;
+		const OddField<spincolor>& in,
+		const ChronoHistory& chrono=ChronoHistory{}) const;
     
     /// Apply the rational function R(A), its constant included
     void applyRational(OddField<spincolor>& out,
