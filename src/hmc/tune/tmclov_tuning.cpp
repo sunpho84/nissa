@@ -182,8 +182,12 @@ namespace nissa
 					     const double residue,
 					     const LxField<spincolor>& eta,
 					     const bool direct,
-					     const bool mixedPrecision)
+					     const bool mixedPrecision,
+					     std::vector<double>* loop)
   {
+    if(direct and loop)
+      CRASH("the traces of the propagator need the solve on eta, not the direct ones");
+    
     LxField<clover_term_t> unitClover("tuning unit clover");
     clover_term(unitClover,1.0,conf);
     
@@ -198,6 +202,21 @@ namespace nissa
 	gamma5_prod(inserted,eta);
 	invert_tmclov_tuning(sol,conf,quark,-1,residue,inserted,mixedPrecision);
 	gamma5_prod(chi,sol);
+      }
+    
+    // chi^dagger(y)*eta(y)=sum_x eta^dagger(x)*D^-1(x,y)*eta(y) estimates the trace of D^-1 at y
+    if(loop)
+      {
+	density.reset();
+	summ_the_bilinear(density,chi,base_gamma[0],eta);
+	
+	const int T=glbSize[0];
+	PROVIDE_COMPLEX_VECTOR(sums,T);
+	glb_reduce(sums,density,locVol,T,locSize[0],glbCoordOfLoclx[0][0]);
+	
+	loop->resize(T);
+	for(int t=0;t<T;t++)
+	  (*loop)[t]=sums[t][RE];
       }
     
     std::array<complex,3> res;
@@ -417,11 +436,12 @@ namespace nissa
     // dS/dlambda=-deg*Re Tr[D^-1*dD/dlambda], the two signs of the twisted mass combining by
     // gamma5-hermiticity
     res.nSeaHits=nSeaHits;
+    res.loops.resize(nSeaHits);
     for(int ihit=0;ihit<nSeaHits;ihit++)
       {
 	fill_random_field(source,stream.getDrawer<spincolor>(),noise);
 	const std::array<complex,3> traces=
-	  tmclov_tuning_traces(conf,quark,residue,source,false,mixedPrecision);
+	  tmclov_tuning_traces(conf,quark,residue,source,false,mixedPrecision,&res.loops[ihit]);
 	for(int i=0;i<3;i++)
 	  res.sea[i]-=deg*traces[i][RE]/nSeaHits;
       }
@@ -475,13 +495,17 @@ namespace nissa
     
     const auto& sea=
       record.corr.sea;
-    master_fprintf(file,"# conf %d kappa %.16lg mass %.16lg cSW %.16lg nhits %d discarded %.3lg sea %+.16le %+.16le %+.16le nseahits %d insertion %d\n",
+    const auto& loops=
+      record.corr.loops;
+    master_fprintf(file,"# conf %d kappa %.16lg mass %.16lg cSW %.16lg nhits %d discarded %.3lg sea %+.16le %+.16le %+.16le nseahits %d insertion %d nloops %zu spatvol %lld\n",
 		   record.iconf,record.kappa,record.mass,record.cSW,nhits,record.corr.discarded,sea[0],sea[1],sea[2],record.corr.nSeaHits,
-		   tmclovTuningInsertionTime(T));
+		   tmclovTuningInsertionTime(T),loops.size(),(long long)glbSpatVol);
     master_fprintf(file,"# t");
     for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
       master_fprintf(file," %s d%s/dKappa d%s/dMass d%s/dcSW",
 		     tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr],tmclovTuningCorrName[icorr]);
+    for(size_t iloop=0;iloop<loops.size();iloop++)
+      master_fprintf(file," Loop%zu",iloop);
     master_fprintf(file,"\n");
     
     for(int t=0;t<T;t++)
@@ -490,6 +514,8 @@ namespace nissa
 	for(int icorr=0;icorr<nTmclovTuningCorrs;icorr++)
 	  for(int ideriv=0;ideriv<nTmclovTuningDerivs;ideriv++)
 	    master_fprintf(file," %+.16le",record.corr.data[icorr][ideriv][t]);
+	for(const std::vector<double>& loop : loops)
+	  master_fprintf(file," %+.16le",loop[t]);
 	master_fprintf(file,"\n");
       }
   }

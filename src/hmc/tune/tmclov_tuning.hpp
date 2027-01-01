@@ -75,6 +75,13 @@ namespace nissa
     /// Number of noises of the estimate of sea, zero if not measured
     int nSeaHits{0};
     
+    /// Real part of the trace of the propagator at the twisted mass, summed over each time slice,
+    /// indexed as [noise][t], one per volume noise of the estimate of sea
+    ///
+    /// The disconnected part of the neutral pion, the twisted-basis scalar of the two flavours, whose
+    /// traces are complex conjugate, needs products of different noises, so that each is kept
+    std::vector<std::vector<double>> loops;
+    
     /// Allocate for the given time extent, with all entries zero
     explicit TmclovTuningCorrelators(const int T)
     {
@@ -111,13 +118,16 @@ namespace nissa
   ///
   /// The default solves D^dagger=gamma5*D(-mass)*gamma5 once on eta, serving the three
   /// insertions; direct solves D on each inserted noise instead, to check the former. With
-  /// mixedPrecision the solves iterate in single precision, with reliable updates in double
+  /// mixedPrecision the solves iterate in single precision, with reliable updates in double.
+  /// If loop is given, the real part of the trace of D^-1 on each time slice, estimated with the
+  /// same solve, is written into it, which the direct solves do not allow
   std::array<complex,3> tmclov_tuning_traces(const LxField<quad_su3>& conf,
 					     const TmclovTuningQuark& quark,
 					     const double residue,
 					     const LxField<spincolor>& eta,
 					     const bool direct=false,
-					     const bool mixedPrecision=false);
+					     const bool mixedPrecision=false,
+					     std::vector<double>* loop=nullptr);
   
   /// Measure the correlators and their derivatives on a configuration including the boundary phases
   ///
@@ -127,7 +137,8 @@ namespace nissa
   /// derivatives are taken with respect to the parameters of quark; spectator gives the second
   /// line of the correlators of the same r, and coincides with quark except to check the
   /// derivative of one line. With nSeaHits volume noises, the derivative of the fermion action
-  /// of deg flavours is estimated too, to add the dependence of the sea
+  /// of deg flavours is estimated too, to add the dependence of the sea, and from the same solves
+  /// the trace of the propagator on each time slice, for the disconnected part of the neutral pion
   TmclovTuningCorrelators compute_tmclov_tuning_correlators(const LxField<quad_su3>& conf,
 							     const TmclovTuningQuark& quark,
 							     const TmclovTuningQuark& spectator,
@@ -152,7 +163,8 @@ namespace nissa
     /// Seed of the noise stream, combined with the trajectory number
     int seed;
     
-    /// Number of volume noises estimating the derivative of the fermion action, for the dependence of the sea
+    /// Number of volume noises estimating the derivative of the fermion action, for the dependence of
+    /// the sea, and the traces of the propagator for the neutral pion, which need at least two
     int nSeaHits;
     
     /// Whether the solves iterate in single precision, with reliable updates reaching the residue in double
