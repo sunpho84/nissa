@@ -50,18 +50,19 @@ namespace nissa
       
       double reliable_delta_refinement{0.0001};
       
+      /// Defaults on all the levels: the parameters are constructed before the number of levels is read
       SetupPars()
       {
-	for(int ilev=0;ilev<nlevels;ilev++)
+	for(int ilev=0;ilev<MAX_MG_LEVELS;ilev++)
 	  nsetups[ilev]=4;
 	
-	for(int ilev=0;ilev<nlevels;ilev++)
+	for(int ilev=0;ilev<MAX_MG_LEVELS;ilev++)
 	  mu_factor[ilev]=1;
 	
-	for(int ilev=0;ilev<nlevels;ilev++)
+	for(int ilev=0;ilev<MAX_MG_LEVELS;ilev++)
 	  nu_pre[ilev]=0;
 	
-	for(int ilev=0;ilev<nlevels;ilev++)
+	for(int ilev=0;ilev<MAX_MG_LEVELS;ilev++)
 	  nu_post[ilev]=7;
     
 	constexpr double def_coarse_solver_tol[MAX_MG_LEVELS]={0.15,0.22,0.46};
@@ -89,7 +90,8 @@ namespace nissa
     
     EXTERN_MULTIGRID SetupPars pars;
     
-    //if no deflation is used, the suffix "no_defl" is not used
+    /// Parameters of the solves above max_mass_for_deflation when the deflated solver is used, read
+    /// with the suffix "_no_deflation", each equal to the deflated one when not given
     EXTERN_MULTIGRID SetupPars pars_no_defl;
     
 #define PROVIDE_ALIAS(X)					\

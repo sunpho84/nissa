@@ -668,12 +668,13 @@ namespace quda_iface
     quda_mg_param.eig_param[level]=&(mg_eig_param[level]);
   }
   
-  /// Take not of whether we are using Eigenvectors
+  /// Whether the current solve deflates the coarsest level of the multigrid
   int usedDeflation;
   
   void set_inverter_pars(const double& kappa,const double& csw,const double& mu,const int& niter,const double& residue,const bool& exported)
   {
-    usedDeflation=multiGrid::use_deflated_solver and fabs(inv_param.mu)<multiGrid::max_mass_for_deflation;
+    // The mass of the solve: inv_param has just been reset, its mu being QUDA's placeholder
+    usedDeflation=multiGrid::use_deflated_solver and fabs(mu)<multiGrid::max_mass_for_deflation;
     
     multiGrid::SetupPars& mgSetupPars=
       (not multiGrid::use_deflated_solver or usedDeflation)? //if no deflation is used, the suffix "no_defl" is not used
@@ -979,7 +980,7 @@ namespace quda_iface
   {
     MASTER_PRINTF("Eigenvectors created: %d\n",hasCreatedEigenvectors);
     
-    hasCreatedEigenvectors=multiGrid::use_deflated_solver and fabs(inv_param.mu)<multiGrid::max_mass_for_deflation;
+    hasCreatedEigenvectors=usedDeflation;
   }
   
   void maybeFlagTheMultigridEigenVectorsForDeletion()
@@ -1011,6 +1012,10 @@ namespace quda_iface
     /// Updates on a changed configuration since the last setup
     static int nSetupUpdates=0;
     
+    /// Whether the deflation space kept by the multigrid belongs to the current configuration: a
+    /// full update without deflation, between solves above max_mass_for_deflation, leaves it stale
+    static bool deflationSpaceCurrent=false;
+    
     bool& setup_valid=multiGrid::setup_valid;
     bool& operator_changed=multiGrid::operator_changed;
     
@@ -1039,6 +1044,7 @@ namespace quda_iface
 	quda_mg_preconditioner=newMultigridQuda(&quda_mg_param);
 	
 	takeNoteIfHasCreatedEigenvectors();
+	deflationSpaceCurrent=usedDeflation;
 	
 	MASTER_PRINTF("mg setup done in %lg s\n",take_time()-setupTime);
 	
@@ -1084,10 +1090,18 @@ namespace quda_iface
 	    quda_mg_param.setup_maxiter_refresh[level]=
 	      onlyCoarse?0:multiGrid::setup_maxiter_refresh[level];
 	  
-	  if(onlyCoarse)
+	  // The deflation space is kept across the coarse updates, also those without deflation,
+	  // which store it in the multigrid, unless it belongs to a previous configuration
+	  if(onlyCoarse and (deflationSpaceCurrent or not usedDeflation))
 	    quda_mg_param.preserve_deflation=QUDA_BOOLEAN_TRUE;
 	  else
 	    takeNoteIfHasCreatedEigenvectors();
+	  
+	  if(usedDeflation)
+	    deflationSpaceCurrent=true;
+	  else
+	    if(not onlyCoarse)
+	      deflationSpaceCurrent=false;
 	  
 	  const double updateTime=
 	    take_time();

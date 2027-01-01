@@ -3,6 +3,11 @@
  #include "config.hpp"
 #endif
 
+#include <algorithm>
+#include <set>
+#include <string>
+
+#include "base/debug.hpp"
 #include "io/input.hpp"
 
 #define EXTERN_MULTIGRID
@@ -10,6 +15,25 @@
 
 namespace nissa
 {
+  namespace
+  {
+    /// Copy a parameter of the multigrid, either a value or one per level
+    template <typename T>
+    void copyMultiGridPar(T& out,
+			  const T& in)
+    {
+      out=in;
+    }
+    
+    template <typename T,
+	      size_t N>
+    void copyMultiGridPar(T (&out)[N],
+			  const T (&in)[N])
+    {
+      std::copy(in,in+N,out);
+    }
+  }
+  
   /// read the multigrid configuration file
   void read_DDalphaAMG_pars()
   {
@@ -21,6 +45,8 @@ namespace nissa
     
     nlevels=3;
     
+    /// Parameters given with the suffix "_no_deflation", the others taking the deflated value
+    std::set<std::string> givenNoDeflation;
     
     if(nissa::fileExists(path))
       {
@@ -36,29 +62,42 @@ namespace nissa
 	    
 	    if(nr>=1)
 	      {
+		/// Whether the key is known, the others being ignored with a warning
+		bool known=false;
+		
 #define READ_VAR(TYPE,SHORT,NAME)					\
 		if(strcasecmp(tag,#NAME)==0)				\
 		  {							\
+		    known=true;						\
 		    nissa::read_ ## TYPE(&NAME);			\
 		    MASTER_PRINTF("DD: read " #NAME "=" SHORT "\n",NAME); \
 		  }
 		
 #define READ_ARR(TYPE,SHORT,NAME)					\
 		if(strcasecmp(tag,#NAME)==0)				\
-		  for(int ilev=0;ilev<nlevels;ilev++)			\
-		    {							\
-		      nissa::read_ ## TYPE(&NAME[ilev]);		\
-		      MASTER_PRINTF("DD: read " #NAME "[%d]=" SHORT "\n",ilev,NAME[ilev]); \
-		    }
+		  {							\
+		    known=true;						\
+		    for(int ilev=0;ilev<nlevels;ilev++)			\
+		      {							\
+			nissa::read_ ## TYPE(&NAME[ilev]);		\
+			MASTER_PRINTF("DD: read " #NAME "[%d]=" SHORT "\n",ilev,NAME[ilev]); \
+		      }							\
+		  }
 		
 		using namespace nissa::multiGrid::internal;
 		
+#define NOTE_NO_DEFLATION(NAME)						\
+		if(strcasecmp(tag,#NAME "_no_deflation")==0)		\
+		  givenNoDeflation.insert(#NAME)
+		
 #define READ_ARR_OPT_DEFL(TYPE,SHORT,NAME)				\
 		READ_ARR(TYPE,SHORT,NAME);				\
+		NOTE_NO_DEFLATION(NAME);				\
 		READ_ARR(TYPE,SHORT,NAME ## _no_deflation)
 		
 #define READ_VAR_OPT_DEFL(TYPE,SHORT,NAME)				\
 		READ_VAR(TYPE,SHORT,NAME);				\
+		NOTE_NO_DEFLATION(NAME);				\
 		READ_VAR(TYPE,SHORT,NAME ## _no_deflation)
 		
 		READ_VAR(int,"%d",nlevels);
@@ -73,6 +112,7 @@ namespace nissa
 		//size of the blocks, nb ought to historic bugs, one needs to provide block size in the order XTZY
 		if(strcasecmp(tag,"block_size")==0)
 		  {
+		    known=true;
 		    block_size_set=true;
 		    for(int ilev=0;ilev<nlevels;ilev++)
 		      for(int idir=0;idir<4;idir++)
@@ -90,7 +130,6 @@ namespace nissa
 		READ_VAR(int,"%d",gcrNkrylov);
 		READ_VAR(double,"%lg",eig_min);
 		READ_VAR(double,"%lg",eig_max);
-		READ_VAR(double,"%lg",setup_refresh_tol);
 		
 		READ_VAR_OPT_DEFL(double,"%lg",reliable_delta);
 		READ_VAR_OPT_DEFL(double,"%lg",reliable_delta_refinement);
@@ -102,6 +141,10 @@ namespace nissa
 		READ_ARR_OPT_DEFL(int,"%d",nu_post);
 		READ_ARR_OPT_DEFL(double,"%lg ",omega);
 #endif
+		
+		// A misspelled key, or extra values of the previous one, would otherwise go unnoticed
+		if(not known)
+		  WARNING("unknown key '%s' in %s, ignored\n",tag,path);
 	      }
 	    else MASTER_PRINTF("Finished reading the file '%s'\n",path);
 	  }
@@ -110,8 +153,25 @@ namespace nissa
 	nissa::close_input();
       }
     else MASTER_PRINTF("No '%s' file present, using standard configuration\n",path);
+    
+    // The parameters of the solves without deflation not given take the deflated values
+#define FALLBACK_NO_DEFLATION(NAME)					\
+    if(not givenNoDeflation.count(#NAME))				\
+      copyMultiGridPar(multiGrid::pars_no_defl.NAME,multiGrid::pars.NAME)
+    
+    FALLBACK_NO_DEFLATION(mu_factor);
+    FALLBACK_NO_DEFLATION(coarse_solver_tol);
+    FALLBACK_NO_DEFLATION(coarse_solver_maxiter);
+    FALLBACK_NO_DEFLATION(smoother_tol);
+    FALLBACK_NO_DEFLATION(nu_pre);
+    FALLBACK_NO_DEFLATION(nu_post);
+    FALLBACK_NO_DEFLATION(omega);
+    FALLBACK_NO_DEFLATION(reliable_delta);
+    FALLBACK_NO_DEFLATION(reliable_delta_refinement);
   }
   
+  #undef FALLBACK_NO_DEFLATION
+  #undef NOTE_NO_DEFLATION
   #undef READ_ARR
   #undef READ_VAR
   #undef READ_ARR_OPT_DEFL
