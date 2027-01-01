@@ -269,7 +269,8 @@ namespace nissa
       {
 	const double call_time=take_time();
 	solved=quda_iface::solve_tmD(solution_lx,conf_lx,kappa,cSW,mass,nitermax,targResidue,source_lx);
-	MASTER_PRINTF("calling quda to solve took %lg s\n",take_time()-call_time);
+	if(quda_iface::print_routine_quda_messages())
+	  MASTER_PRINTF("calling quda to solve took %lg s\n",take_time()-call_time);
       }
 #endif
     

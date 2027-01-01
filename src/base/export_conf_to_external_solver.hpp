@@ -81,7 +81,7 @@ namespace nissa
 	}
       else
 	{
-	  MASTER_PRINTF("Relying on checksum to check\n");
+	  VERBOSITY_LV2_MASTER_PRINTF("Relying on checksum to check\n");
 	  
 	  const Checksum check_cur=
 	    ildgChecksum(conf);
@@ -140,7 +140,7 @@ namespace nissa
 	else
 	  CRASH("configuration updating did not run correctly");
       }
-    else MASTER_PRINTF("No import needed\n");
+    else VERBOSITY_LV2_MASTER_PRINTF("No import needed\n");
     
     return export_needed;
   }

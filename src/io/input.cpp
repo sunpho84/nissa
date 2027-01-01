@@ -492,6 +492,7 @@ namespace nissa
 #endif
 #ifdef USE_QUDA
     tags.push_back(triple_tag("use_QUDA",                       use_quda));
+    tags.push_back(triple_tag("quda_verbosity",                 quda_verbosity));
 #endif
 #ifdef USE_PARPACK
     tags.push_back(triple_tag("use_parpack",                    use_parpack));

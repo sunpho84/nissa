@@ -170,23 +170,34 @@ namespace quda_iface
   //   return 0;
   // }
   
-  /// Set the verbosity
+  /// Verbosity of QUDA for the outer solver and the global messages, from quda_verbosity
   QudaVerbosity get_verbosity_for_quda()
   {
-    switch(verbosity_lv)
+    switch(quda_verbosity)
       {
       case 0:
 	return QUDA_SILENT;
 	break;
       case 1:
+      case 2:
 	return QUDA_SUMMARIZE;
 	break;
-      case 2:
+      case 3:
 	return QUDA_VERBOSE;
 	break;
       default:
 	return QUDA_DEBUG_VERBOSE;
       }
+  }
+  
+  /// Verbosity of QUDA for the levels of the multigrid and the preconditioner, silent below
+  /// quda_verbosity 2, the coarse solves printing hundreds of lines per solve
+  QudaVerbosity get_mg_levels_verbosity_for_quda()
+  {
+    if(quda_verbosity<2)
+      return QUDA_SILENT;
+    
+    return get_verbosity_for_quda();
   }
   
   /// Initialize QUDA
@@ -239,7 +250,7 @@ namespace quda_iface
 	color_in=nissa_malloc("color_in",locVol,color);
 	color_out=nissa_malloc("color_out",locVol,color);
 	
-	setVerbosityQuda(QUDA_VERBOSE,"# QUDA: ",stdout);
+	setVerbosityQuda(get_verbosity_for_quda(),"# QUDA: ",stdout);
 	
 	/////////////////////////// gauge params ////////////////////////////////
 	
@@ -286,7 +297,7 @@ namespace quda_iface
 	// initQuda(iCudaDevice);
 	initQuda(-1);
 	
-	setVerbosityQuda(QUDA_VERBOSE,"# QUDA: ",stdout);
+	setVerbosityQuda(get_verbosity_for_quda(),"# QUDA: ",stdout);
 	inited=1;
       }
   }
@@ -709,7 +720,7 @@ namespace quda_iface
     inv_param.precondition_cycle=1;
     inv_param.tol_precondition=0.1;
     inv_param.maxiter_precondition=10;
-    inv_param.verbosity_precondition=get_verbosity_for_quda();
+    inv_param.verbosity_precondition=get_mg_levels_verbosity_for_quda();
     
     inv_param.omega=1.0;
     
@@ -748,7 +759,7 @@ namespace quda_iface
 	inv_mg_param.inv_type_precondition=QUDA_INVALID_INVERTER;
 	inv_mg_param.maxiter=1000;
 	inv_mg_param.solve_type=QUDA_DIRECT_SOLVE;
-	inv_mg_param.verbosity=get_verbosity_for_quda();
+	inv_mg_param.verbosity=get_mg_levels_verbosity_for_quda();
 	inv_mg_param.residual_type=QUDA_L2_RELATIVE_RESIDUAL;
 	inv_mg_param.preserve_source=QUDA_PRESERVE_SOURCE_NO;
 	inv_mg_param.gamma_basis=QUDA_DEGRAND_ROSSI_GAMMA_BASIS;
@@ -825,8 +836,11 @@ namespace quda_iface
 		      }
 		  }
 		
-		VERBOSITY_LV1_MASTER_PRINTF("# QUDA: MG level %d, local extent of (xyzt) dim %d: %d\n",level,mu,extent);
-		VERBOSITY_LV1_MASTER_PRINTF("# QUDA: MG aggregation size set to: %d\n",geo_block_size_mu);
+		if(print_routine_quda_messages())
+		  {
+		    MASTER_PRINTF("# QUDA: MG level %d, local extent of (xyzt) dim %d: %d\n",level,mu,extent);
+		    MASTER_PRINTF("# QUDA: MG aggregation size set to: %d\n",geo_block_size_mu);
+		  }
 		
 		//check that all lattice extents are even after blocking on all levels
 		if(level<nlevels-1 and (extent/geo_block_size_mu%2))
@@ -856,7 +870,7 @@ namespace quda_iface
 
 	    /// Default value from: https://github.com/lattice/quda/wiki/Multigrid-Solver
 	    
-	    quda_mg_param.verbosity[level]=get_verbosity_for_quda();
+	    quda_mg_param.verbosity[level]=get_mg_levels_verbosity_for_quda();
 	    quda_mg_param.precision_null[level]=QUDA_HALF_PRECISION;
 	    quda_mg_param.setup_inv_type[level]=QUDA_CG_INVERTER;//QUDA_BICGSTAB_INVERTER or QUDA_CG_INVERTER generally preferred
 	    
@@ -938,7 +952,8 @@ namespace quda_iface
 	    {
 	      quda_mg_param.mu_factor[level]=mgSetupPars.mu_factor[level];
 	      
-	      MASTER_PRINTF("# QUDA: MG setting coarse mu scaling factor on level %d to %lg\n",level,quda_mg_param.mu_factor[level]);
+	      if(print_routine_quda_messages())
+		MASTER_PRINTF("# QUDA: MG setting coarse mu scaling factor on level %d to %lg\n",level,quda_mg_param.mu_factor[level]);
 	    }
 	
 	quda_mg_param.compute_null_vector=QUDA_COMPUTE_NULL_VECTOR_YES;
@@ -1056,7 +1071,8 @@ namespace quda_iface
 	  if(operator_changed)
 	    MASTER_PRINTF("Configuration changed, updating the multigrid on %d configurations so far\n",nSetupUpdates+1);
 	  else
-	    MASTER_PRINTF("Tolerance to avoid deep update on csw, mu and kappa change is %lg satisfied: %d\n",setup_refresh_tol,onlyCoarse);
+	    if(print_routine_quda_messages())
+	      MASTER_PRINTF("Tolerance to avoid deep update on csw, mu and kappa change is %lg satisfied: %d\n",setup_refresh_tol,onlyCoarse);
 	  
 	  const QudaBoolean stored_preserve_deflation=
 	    quda_mg_param.preserve_deflation;
@@ -1074,7 +1090,9 @@ namespace quda_iface
 	  const double updateTime=
 	    take_time();
 	  updateMultigridQuda(quda_mg_preconditioner,&quda_mg_param);
-	  MASTER_PRINTF("QUDA multigrid updated in %lg s\n",take_time()-updateTime);
+	  // The coarse updates following each change of mass are routine, the full ones are not
+	  if(not onlyCoarse or print_routine_quda_messages())
+	    MASTER_PRINTF("QUDA multigrid updated in %lg s\n",take_time()-updateTime);
 	  fresh=false;
 	  
 	  quda_mg_param.preserve_deflation=stored_preserve_deflation;
@@ -1084,7 +1102,8 @@ namespace quda_iface
 	  operator_changed=false;
 	}
       else
-	MASTER_PRINTF("No need to update the multigrid\n");
+	if(print_routine_quda_messages())
+	  MASTER_PRINTF("No need to update the multigrid\n");
     
     inv_param.preconditioner=quda_mg_preconditioner;
     
@@ -1391,7 +1410,8 @@ namespace quda_iface
     const bool exported=
       export_gauge_conf_to_external_solver(conf);
     
-    MASTER_PRINTF("time to export to the conf to quda: %lg s\n",take_time()-export_time);
+    if(print_routine_quda_messages())
+      MASTER_PRINTF("time to export to the conf to quda: %lg s\n",take_time()-export_time);
     
     set_base_inverter_pars();
     
@@ -1432,7 +1452,8 @@ namespace quda_iface
     
     const double remap_in_time=take_time();
     remap_nissa_to_quda(spincolor_in,source);
-    MASTER_PRINTF("time to remap rhs to quda: %lg s\n",take_time()-remap_in_time);
+    if(print_routine_quda_messages())
+      MASTER_PRINTF("time to remap rhs to quda: %lg s\n",take_time()-remap_in_time);
     
     bool converged=
       invertAndCheck(residue);
@@ -1467,7 +1488,8 @@ namespace quda_iface
     
     const double remap_out_time=take_time();
     remap_quda_to_nissa(sol,spincolor_out);
-    MASTER_PRINTF("time to remap solution from quda: %lg s\n",take_time()-remap_out_time);
+    if(print_routine_quda_messages())
+      MASTER_PRINTF("time to remap solution from quda: %lg s\n",take_time()-remap_out_time);
     
     if(not converged)
       MASTER_PRINTF("QUDA failed, falling back to the native solver\n");

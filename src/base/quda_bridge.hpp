@@ -74,6 +74,13 @@ namespace nissa
 {
   EXTERN_QUDA_BRIDGE int use_quda INIT_QUDA_BRIDGE_TO(=true);
   
+  /// Verbosity of QUDA and of its bridge, quda_verbosity in nissa_config, independent of verbosity_lv
+  ///
+  /// 0 silences QUDA; 1, the default, prints one convergence line per solve, the warnings of the
+  /// outer solver and the full multigrid setups; 2 adds the coarse levels of the multigrid, hundreds
+  /// of lines per solve, and the routine prints of each solve; 3 and 4 are QUDA's verbose and debug
+  EXTERN_QUDA_BRIDGE int quda_verbosity INIT_QUDA_BRIDGE_TO(=1);
+  
   /// If Quda is available, check if requested
   inline bool checkIfQudaAvailableAndRequired()
   {
@@ -104,6 +111,12 @@ namespace quda_iface
 {
   using namespace nissa;
 
+  /// Whether to print the routine messages of each solve and multigrid update
+  inline bool print_routine_quda_messages()
+  {
+    return quda_verbosity>=2;
+  }
+  
   QUDA_API void initialize() QUDA_ESCAPE_IF_NOT_AVAILABLE();
   QUDA_API void finalize() QUDA_ESCAPE_IF_NOT_AVAILABLE();
   QUDA_API void apply_tmD(spincolor *out,quad_su3 *conf,double kappa,double csw,double mu,spincolor *in) QUDA_ESCAPE_IF_NOT_AVAILABLE();
