@@ -180,9 +180,10 @@ namespace quda_iface
 	break;
       case 1:
       case 2:
+      case 3:
 	return QUDA_SUMMARIZE;
 	break;
-      case 3:
+      case 4:
 	return QUDA_VERBOSE;
 	break;
       default:
@@ -191,10 +192,10 @@ namespace quda_iface
   }
   
   /// Verbosity of QUDA for the levels of the multigrid and the preconditioner, silent below
-  /// quda_verbosity 2, the coarse solves printing hundreds of lines per solve
+  /// quda_verbosity 3, the coarse solves printing hundreds of lines per solve
   QudaVerbosity get_mg_levels_verbosity_for_quda()
   {
-    if(quda_verbosity<2)
+    if(quda_verbosity<3)
       return QUDA_SILENT;
     
     return get_verbosity_for_quda();
@@ -251,7 +252,7 @@ namespace quda_iface
 	color_out=nissa_malloc("color_out",locVol,color);
 	
 	// Every rank lists its peer-to-peer links at the initialization, tens of lines on a few
-	// nodes: silent unless quda_verbosity asks for the verbose level
+	// nodes: silent unless quda_verbosity asks for the coarse levels too
 	setVerbosityQuda((quda_verbosity>=3)?get_verbosity_for_quda():QUDA_SILENT,"# QUDA: ",stdout);
 	
 	/////////////////////////// gauge params ////////////////////////////////

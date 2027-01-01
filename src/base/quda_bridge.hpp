@@ -78,9 +78,10 @@ namespace nissa
   /// Verbosity of QUDA and of its bridge, quda_verbosity in nissa_config, independent of verbosity_lv
   ///
   /// 0 silences QUDA; 1, the default, prints one convergence line per solve, the warnings of the
-  /// outer solver and the full multigrid setups; 2 adds the coarse levels of the multigrid, hundreds
-  /// of lines per solve, and the routine prints of each solve; 3 and 4 are QUDA's verbose and debug,
-  /// 3 adding also the peer-to-peer links of every rank at the initialization
+  /// outer solver and the full multigrid setups; 2 adds the routine prints of each solve, the
+  /// timings of the multigrid updates, of the export and of the remapping; 3 adds the coarse levels
+  /// of the multigrid, hundreds of lines per solve, and the peer-to-peer links of every rank at the
+  /// initialization; 4 and 5 are QUDA's verbose and debug
   EXTERN_QUDA_BRIDGE int quda_verbosity INIT_QUDA_BRIDGE_TO(=1);
   
   /// If Quda is available, check if requested
