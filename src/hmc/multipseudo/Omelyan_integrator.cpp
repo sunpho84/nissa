@@ -165,27 +165,6 @@ namespace nissa
       }
   }
   
-  /// Kick the momenta with the force of a fermion level, adding to the level, when its energy violation is
-  /// measured, the kinetic energy given by the kick: its product with the initial momenta plus half its norm
-  void kick_momenta_with_level_force(EoField<quad_su3>& H,
-                                     const EoField<quad_su3>& F,
-                                     const double dt,
-                                     ForceDiagnostics* diagnostics,
-                                     const int level)
-  {
-    if(diagnostics and not diagnostics->levelKickEnergy.empty())
-      {
-        EoField<quad_su3> change("momenta change");
-        change.reset();
-        evolve_eo_momenta_with_force(change,F,dt);
-        diagnostics->levelKickEnergy[level]+=
-          change.realPartOfScalarProdWith<double>(H)+change.realPartOfScalarProdWith<double>(change)/2;
-        H+=change;
-      }
-    else
-      evolve_eo_momenta_with_force(H,F,dt);
-  }
-
   void evolve_momenta_with_displaced_quark_force(EoField<quad_su3>& H,
                                                  EoField<quad_su3>& conf,
                                                  std::vector<std::vector<pseudofermion_t>>& pf,
@@ -216,8 +195,8 @@ namespace nissa
         statistics->addComputingNorm(F,start+diagnostics->factorDiagnosticTime()-factorTime);
         diagnostics->pair();
       }
-
-    kick_momenta_with_level_force(H,F,dt,diagnostics,level);
+    
+    evolve_eo_momenta_with_force(H,F,dt);
   }
   
   // Evolve momenta according to the rooted staggered force
@@ -306,8 +285,8 @@ namespace nissa
     // su3_print(nu_minus);
     //crash("anna");
 #endif
-
-    kick_momenta_with_level_force(H,F,dt,diagnostics,level);
+    
+    evolve_eo_momenta_with_force(H,F,dt);
   }
   
   /// Apply together the kicks of the fermion levels accumulated at the current gauge configuration
@@ -650,9 +629,6 @@ namespace nissa
           CRASH("HessianFree requires positive NSubSteps");
 	
 	const auto occupied=occupied_levels(theory,settings);
-	// Each level takes the kinetic energy of its kicks, the displaced ones included, as with Omelyan
-	if(diagnostics)
-	  diagnostics->levelKickEnergy.assign(settings.nlevels(),0);
 	hessian_free_level(H,conf,pf,theory,settings,poles,diagnostics,occupied,0,settings.traj_length/settings.nmd_steps,true,true);
         
         unitarize_eo_conf_maximal_trace_projecting(conf);
