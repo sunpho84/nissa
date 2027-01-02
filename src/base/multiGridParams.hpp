@@ -121,7 +121,10 @@ namespace nissa
     
     /// Iterations refining the null vectors of each level when updating the setup
     EXTERN_MULTIGRID int setup_maxiter_refresh[MAX_MG_LEVELS];
-    
+
+    /// Null vectors of each level generated together in the setup, dividing their number; 0, the default, for 1
+    EXTERN_MULTIGRID int n_vec_batch[MAX_MG_LEVELS];
+
     /// Updates of the setup on a changed configuration before a new setup, negative for no limit
     EXTERN_MULTIGRID int max_setup_updates INIT_TO(-1);
     

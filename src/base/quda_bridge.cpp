@@ -620,12 +620,23 @@ namespace quda_iface
 //     remap_quda_to_nissa(out,spincolor_out);
   }
   
+  /// Set the null vectors generated together on the level, after their number: 1 unless given, and dividing it
   template <typename T>
-  void set_n_vec_batch(T& quda_mg_param)
+  void set_n_vec_batch(T& quda_mg_param,
+		       const int& level)
   {
+    const int batch=
+      std::max(1,multiGrid::n_vec_batch[level]);
+    
     if constexpr(hasMember_n_vec_batch<T>)
-      for(int level=0;level<multiGrid::nlevels;level++)
-	quda_mg_param.n_vec_batch[level]=1;
+      {
+	if(quda_mg_param.n_vec[level]%batch)
+	  CRASH("n_vec_batch %d of level %d does not divide its %d null vectors",batch,level,quda_mg_param.n_vec[level]);
+	quda_mg_param.n_vec_batch[level]=batch;
+      }
+    else
+      if(batch>1)
+	CRASH("this QUDA cannot generate the null vectors in batches, n_vec_batch %d of level %d not supported",batch,level);
   }
   
   /// Set the parameters of the multigrid to use the delated solver at the coarsest scale
@@ -785,8 +796,6 @@ namespace quda_iface
 	
 	for(int level=0;level<nlevels;level++)
 	  {
-	    set_n_vec_batch(quda_mg_param);
-	    
 	    // set file i/o parameters
 	    strcpy(quda_mg_param.vec_infile[level],"");
 	    strcpy(quda_mg_param.vec_outfile[level],"");
@@ -893,6 +902,7 @@ namespace quda_iface
 	    
 	    quda_mg_param.spin_block_size[level]=(level==0)?2:1;  //2 for level 0, and 1 thereafter
 	    quda_mg_param.n_vec[level]=(level>=1)?32:24;          //24 or 32 is supported presently
+	    set_n_vec_batch(quda_mg_param,level);
 	    quda_mg_param.nu_pre[level]=mgSetupPars.nu_pre[level];            //Suggest setting to 0
 	    quda_mg_param.nu_post[level]=mgSetupPars.nu_post[level];          //Suggest setting to 8
 	    
